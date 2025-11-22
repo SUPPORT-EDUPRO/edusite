@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
 import { createClient } from '@/lib/auth';
 
 export default async function AdminLayout({
@@ -7,6 +8,11 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   const supabase = createClient();
+  const headersList = headers();
+  
+  // Get tenant ID from middleware header
+  const tenantId = headersList.get('x-tenant-id');
+  const tenantSlug = headersList.get('x-organization-slug');
 
   // Check if user is authenticated
   const {
@@ -52,9 +58,54 @@ export default async function AdminLayout({
     );
   }
 
+  // Determine if this is platform admin or tenant admin
+  const isPlatformAdmin = profile.role === 'superadmin' && !tenantId;
+  const isTenantAdmin = tenantId && profile.organization_id === tenantId;
+
+  // If not platform admin and not matching tenant, show error
+  if (!isPlatformAdmin && !isTenantAdmin) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-100">
+        <div className="bg-white p-8 rounded-lg shadow-lg max-w-md">
+          <h1 className="text-2xl font-bold text-red-600 mb-4">Access Denied</h1>
+          <p className="text-gray-600 mb-4">
+            You don't have access to this {tenantId ? "organization's" : "platform"} admin panel.
+          </p>
+          <div className="space-y-2">
+            <p className="text-sm text-gray-500">Your role: <strong>{profile?.role || 'none'}</strong></p>
+            <p className="text-sm text-gray-500">Your org: <strong>{profile?.organization_id || 'none'}</strong></p>
+            <p className="text-sm text-gray-500">Required org: <strong>{tenantId || 'platform (no tenant)'}</strong></p>
+          </div>
+          <a
+            href="/"
+            className="block w-full text-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 mt-4"
+          >
+            Go to Home
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  // Get organization name for tenant admins
+  let organizationName = 'EduSitePro Admin';
+  if (isTenantAdmin) {
+    const { data: org } = await supabase
+      .from('organizations')
+      .select('name')
+      .eq('id', tenantId)
+      .single();
+    organizationName = org?.name || 'Admin';
+  }
+
   return (
     <div className="min-h-screen bg-gray-50">
-      <AdminNavigation session={session} profile={profile} />
+      <AdminNavigation 
+        session={session} 
+        profile={profile} 
+        isPlatformAdmin={isPlatformAdmin}
+        organizationName={organizationName}
+      />
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8">
         {children}
       </main>
@@ -62,7 +113,7 @@ export default async function AdminLayout({
   );
 }
 
-function AdminNavigation({ session, profile }: any) {
+function AdminNavigation({ session, profile, isPlatformAdmin, organizationName }: any) {
   return (
     <nav className="bg-white border-b border-gray-200 sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -70,7 +121,7 @@ function AdminNavigation({ session, profile }: any) {
           {/* Left: Logo and Desktop Nav */}
           <div className="flex items-center gap-4 sm:gap-8 flex-1">
             <a href="/admin" className="text-lg sm:text-xl font-bold text-amber-600 whitespace-nowrap">
-              EduSitePro
+              {organizationName}
             </a>
             
             <div className="hidden lg:flex items-center gap-4 xl:gap-6">
@@ -80,12 +131,21 @@ function AdminNavigation({ session, profile }: any) {
               <a href="/admin/registrations" className="text-sm text-gray-700 hover:text-amber-600 transition-colors">
                 Registrations
               </a>
-              <a href="/admin/centres" className="text-sm text-gray-700 hover:text-amber-600 transition-colors">
-                Centres
-              </a>
-              <a href="/admin/pages" className="text-sm text-gray-700 hover:text-amber-600 transition-colors">
-                Pages
-              </a>
+              {isPlatformAdmin && (
+                <>
+                  <a href="/admin/centres" className="text-sm text-gray-700 hover:text-amber-600 transition-colors">
+                    Centres
+                  </a>
+                  <a href="/admin/pages" className="text-sm text-gray-700 hover:text-amber-600 transition-colors">
+                    Pages
+                  </a>
+                </>
+              )}
+              {!isPlatformAdmin && (
+                <a href="/admin/content" className="text-sm text-gray-700 hover:text-amber-600 transition-colors">
+                  Content
+                </a>
+              )}
               <a href="/admin/settings" className="text-sm text-gray-700 hover:text-amber-600 transition-colors">
                 Settings
               </a>
@@ -122,12 +182,21 @@ function AdminNavigation({ session, profile }: any) {
             <a href="/admin/registrations" className="text-sm text-gray-700 hover:text-amber-600 whitespace-nowrap">
               Registrations
             </a>
-            <a href="/admin/centres" className="text-sm text-gray-700 hover:text-amber-600 whitespace-nowrap">
-              Centres
-            </a>
-            <a href="/admin/pages" className="text-sm text-gray-700 hover:text-amber-600 whitespace-nowrap">
-              Pages
-            </a>
+            {isPlatformAdmin && (
+              <>
+                <a href="/admin/centres" className="text-sm text-gray-700 hover:text-amber-600 whitespace-nowrap">
+                  Centres
+                </a>
+                <a href="/admin/pages" className="text-sm text-gray-700 hover:text-amber-600 whitespace-nowrap">
+                  Pages
+                </a>
+              </>
+            )}
+            {!isPlatformAdmin && (
+              <a href="/admin/content" className="text-sm text-gray-700 hover:text-amber-600 whitespace-nowrap">
+                Content
+              </a>
+            )}
             <a href="/admin/settings" className="text-sm text-gray-700 hover:text-amber-600 whitespace-nowrap">
               Settings
             </a>

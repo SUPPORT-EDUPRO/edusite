@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Check, X, Eye, Search, Filter, Clock, CheckCircle, XCircle } from 'lucide-react';
+import Link from 'next/link';
 
 import AdminLayout from '@/components/admin/AdminLayout';
 import { getServiceRoleClient } from '@/lib/supabase';
@@ -22,6 +23,7 @@ interface Registration {
   registration_fee_amount: number | null;
   discount_amount: number | null;
   coupon_code: string | null;
+  proof_of_payment_url: string | null;
   status: 'pending' | 'approved' | 'rejected' | 'waitlisted';
   created_at: string;
   approved_at: string | null;
@@ -36,8 +38,8 @@ export default function RegistrationsPage() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('pending');
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedRegistration, setSelectedRegistration] = useState<Registration | null>(null);
   const [processing, setProcessing] = useState<string | null>(null);
+  const [selectedRegistration, setSelectedRegistration] = useState<Registration | null>(null);
 
   useEffect(() => {
     fetchRegistrations();
@@ -320,13 +322,13 @@ export default function RegistrationsPage() {
                       </td>
                       <td className="whitespace-nowrap px-6 py-4 text-right text-sm">
                         <div className="flex justify-end gap-2">
-                          <button
-                            onClick={() => setSelectedRegistration(reg)}
+                          <Link
+                            href={`/admin/registrations/${reg.id}`}
                             className="rounded-lg bg-blue-100 p-2 text-blue-700 hover:bg-blue-200"
                             title="View Details"
                           >
                             <Eye className="h-4 w-4" />
-                          </button>
+                          </Link>
                           {reg.status === 'pending' && (
                             <>
                               <button
@@ -357,129 +359,6 @@ export default function RegistrationsPage() {
           )}
         </div>
       </div>
-
-      {/* Detail Modal */}
-      {selectedRegistration && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white p-6 shadow-xl">
-            <div className="mb-4 flex items-start justify-between">
-              <h2 className="text-2xl font-bold text-gray-900">Registration Details</h2>
-              <button
-                onClick={() => setSelectedRegistration(null)}
-                className="rounded-lg p-2 hover:bg-gray-100"
-              >
-                <X className="h-6 w-6" />
-              </button>
-            </div>
-
-            <div className="space-y-6">
-              {/* Student Info */}
-              <div>
-                <h3 className="mb-2 text-lg font-semibold text-gray-900">Student Information</h3>
-                <div className="grid gap-4 rounded-lg bg-gray-50 p-4 md:grid-cols-2">
-                  <div>
-                    <p className="text-sm text-gray-600">Full Name</p>
-                    <p className="font-medium">
-                      {selectedRegistration.student_first_name} {selectedRegistration.student_last_name}
-                    </p>
-                  </div>
-                  {selectedRegistration.student_dob && (
-                    <div>
-                      <p className="text-sm text-gray-600">Date of Birth</p>
-                      <p className="font-medium">
-                        {new Date(selectedRegistration.student_dob).toLocaleDateString()}
-                      </p>
-                    </div>
-                  )}
-                  {selectedRegistration.student_gender && (
-                    <div>
-                      <p className="text-sm text-gray-600">Gender</p>
-                      <p className="font-medium">{selectedRegistration.student_gender}</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Guardian Info */}
-              <div>
-                <h3 className="mb-2 text-lg font-semibold text-gray-900">Guardian Information</h3>
-                <div className="grid gap-4 rounded-lg bg-gray-50 p-4 md:grid-cols-2">
-                  <div>
-                    <p className="text-sm text-gray-600">Name</p>
-                    <p className="font-medium">{selectedRegistration.guardian_name}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-600">Email</p>
-                    <p className="font-medium">{selectedRegistration.guardian_email}</p>
-                  </div>
-                  {selectedRegistration.guardian_phone && (
-                    <div>
-                      <p className="text-sm text-gray-600">Phone</p>
-                      <p className="font-medium">{selectedRegistration.guardian_phone}</p>
-                    </div>
-                  )}
-                  {selectedRegistration.guardian_address && (
-                    <div className="md:col-span-2">
-                      <p className="text-sm text-gray-600">Address</p>
-                      <p className="font-medium">{selectedRegistration.guardian_address}</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Registration Details */}
-              <div>
-                <h3 className="mb-2 text-lg font-semibold text-gray-900">Registration Details</h3>
-                <div className="grid gap-4 rounded-lg bg-gray-50 p-4 md:grid-cols-2">
-                  <div>
-                    <p className="text-sm text-gray-600">Registration Fee</p>
-                    <p className="font-medium">R{selectedRegistration.registration_fee_amount || 300}</p>
-                  </div>
-                  {selectedRegistration.discount_amount && selectedRegistration.discount_amount > 0 && (
-                    <div>
-                      <p className="text-sm text-gray-600">Discount</p>
-                      <p className="font-medium text-green-600">
-                        {selectedRegistration.discount_amount}% off
-                        {selectedRegistration.coupon_code && ` (${selectedRegistration.coupon_code})`}
-                      </p>
-                    </div>
-                  )}
-                  <div>
-                    <p className="text-sm text-gray-600">Status</p>
-                    <p className="font-medium capitalize">{selectedRegistration.status}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-600">Submitted</p>
-                    <p className="font-medium">
-                      {new Date(selectedRegistration.created_at).toLocaleString()}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Actions */}
-              {selectedRegistration.status === 'pending' && (
-                <div className="flex gap-3 border-t pt-4">
-                  <button
-                    onClick={() => handleApprove(selectedRegistration.id)}
-                    disabled={processing === selectedRegistration.id}
-                    className="flex-1 rounded-lg bg-green-600 px-4 py-2 font-semibold text-white hover:bg-green-700 disabled:opacity-50"
-                  >
-                    {processing === selectedRegistration.id ? 'Processing...' : 'Approve & Create Account'}
-                  </button>
-                  <button
-                    onClick={() => handleReject(selectedRegistration.id)}
-                    disabled={processing === selectedRegistration.id}
-                    className="flex-1 rounded-lg bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700 disabled:opacity-50"
-                  >
-                    Reject
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </AdminLayout>
   );
 }

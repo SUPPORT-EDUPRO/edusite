@@ -1,67 +1,166 @@
 import Link from 'next/link';
+import { headers } from 'next/headers';
 
 import AdminLayout from '@/components/admin/AdminLayout';
 import { BLOCKS } from '@/lib/blocks';
 import { getServiceRoleClient } from '@/lib/supabase';
+import { createClient } from '@/lib/auth';
 
 export const metadata = { title: 'Admin | EduSitePro' };
 
 export default async function AdminHome() {
-  // Use service role client to bypass RLS for admin operations
   const supabase = getServiceRoleClient();
+  const authSupabase = createClient();
+  const headersList = headers();
+  
+  // Get tenant context from middleware
+  const tenantId = headersList.get('x-tenant-id');
+  
+  // Get user profile
+  const { data: { session } } = await authSupabase.auth.getSession();
+  const { data: profile } = await authSupabase
+    .from('profiles')
+    .select('role, organization_id')
+    .eq('id', session?.user.id)
+    .single();
 
-  // Fetch real stats from database
-  const [centresResult, pagesResult] = await Promise.all([
-    supabase.from('centres').select('id', { count: 'exact', head: true }),
-    supabase.from('pages').select('id', { count: 'exact', head: true }),
-  ]);
+  const isPlatformAdmin = profile?.role === 'superadmin' && !tenantId;
 
-  const centresCount = centresResult.count || 0;
-  const pagesCount = pagesResult.count || 0;
-  const blocksCount = Object.keys(BLOCKS).length;
+  let stats, quickActions;
 
-  const stats = [
-    { label: 'Total Centres', value: String(centresCount), change: 'Active sites', icon: '🏫' },
-    { label: 'Active Pages', value: String(pagesCount), change: 'Published content', icon: '📄' },
-    {
-      label: 'Total Blocks',
-      value: String(blocksCount),
-      change: 'Available components',
-      icon: '🎨',
-    },
-    { label: 'Templates', value: '6', change: 'NCF-aligned', icon: '📋' },
-  ];
+  if (isPlatformAdmin) {
+    // Platform admin stats - all centres and pages
+    const [centresResult, pagesResult] = await Promise.all([
+      supabase.from('centres').select('id', { count: 'exact', head: true }),
+      supabase.from('pages').select('id', { count: 'exact', head: true }),
+    ]);
 
-  const quickActions = [
-    {
-      href: '/admin/centres',
-      title: 'Manage Centres',
-      desc: 'Add, edit, or delete ECD centres',
-      icon: '🏫',
-      color: 'bg-blue-50 text-blue-700',
-    },
-    {
-      href: '/admin/builder',
-      title: 'Build Pages',
-      desc: 'Create pages with drag-and-drop blocks',
-      icon: '🎨',
-      color: 'bg-purple-50 text-purple-700',
-    },
-    {
-      href: '/templates',
-      title: 'Browse Templates',
-      desc: 'Use pre-built NCF-aligned templates',
-      icon: '📋',
-      color: 'bg-green-50 text-green-700',
-    },
-    {
-      href: '/admin/settings',
-      title: 'Settings',
-      desc: 'Configure platform and integrations',
-      icon: '⚙️',
-      color: 'bg-amber-50 text-amber-700',
-    },
-  ];
+    const centresCount = centresResult.count || 0;
+    const pagesCount = pagesResult.count || 0;
+    const blocksCount = Object.keys(BLOCKS).length;
+
+    stats = [
+      { label: 'Total Centres', value: String(centresCount), change: 'Active sites', icon: '🏫' },
+      { label: 'Active Pages', value: String(pagesCount), change: 'Published content', icon: '📄' },
+      {
+        label: 'Total Blocks',
+        value: String(blocksCount),
+        change: 'Available components',
+        icon: '🎨',
+      },
+      { label: 'Templates', value: '6', change: 'NCF-aligned', icon: '📋' },
+    ];
+
+    quickActions = [
+      {
+        href: '/admin/centres',
+        title: 'Manage Centres',
+        desc: 'Add, edit, or delete ECD centres',
+        icon: '🏫',
+        color: 'bg-blue-50 text-blue-700',
+      },
+      {
+        href: '/admin/builder',
+        title: 'Build Pages',
+        desc: 'Create pages with drag-and-drop blocks',
+        icon: '🎨',
+        color: 'bg-purple-50 text-purple-700',
+      },
+      {
+        href: '/templates',
+        title: 'Browse Templates',
+        desc: 'Use pre-built NCF-aligned templates',
+        icon: '📋',
+        color: 'bg-green-50 text-green-700',
+      },
+      {
+        href: '/admin/settings',
+        title: 'Settings',
+        desc: 'Configure platform and integrations',
+        icon: '⚙️',
+        color: 'bg-amber-50 text-amber-700',
+      },
+    ];
+  } else {
+    // Tenant admin stats - organization specific
+    const { data: centre } = await supabase
+      .from('centres')
+      .select('id, name, domain, plan')
+      .eq('organization_id', tenantId)
+      .single();
+
+    const [pagesResult, registrationsResult] = await Promise.all([
+      supabase.from('pages').select('id', { count: 'exact', head: true }).eq('centre_id', centre?.id),
+      supabase.from('registrations').select('id, status', { count: 'exact' }).eq('organization_id', tenantId),
+    ]);
+
+    const pagesCount = pagesResult.count || 0;
+    const pendingRegistrations = registrationsResult.data?.filter(r => r.status === 'pending').length || 0;
+    const approvedRegistrations = registrationsResult.data?.filter(r => r.status === 'approved').length || 0;
+
+    stats = [
+      { 
+        label: 'Pending Registrations', 
+        value: String(pendingRegistrations), 
+        change: 'Awaiting review', 
+        icon: '📝',
+        href: '/admin/registrations?status=pending'
+      },
+      { 
+        label: 'Approved Students', 
+        value: String(approvedRegistrations), 
+        change: 'Active registrations', 
+        icon: '✅',
+        href: '/admin/registrations?status=approved'
+      },
+      {
+        label: 'Website Pages',
+        value: String(pagesCount),
+        change: 'Published pages',
+        icon: '📄',
+        href: '/admin/content'
+      },
+      { 
+        label: 'Plan', 
+        value: centre?.plan || 'Free', 
+        change: 'Current plan', 
+        icon: '⭐',
+        href: '/admin/settings'
+      },
+    ];
+
+    quickActions = [
+      {
+        href: '/admin/registrations',
+        title: 'Manage Registrations',
+        desc: 'Review and approve new students',
+        icon: '👥',
+        color: 'bg-blue-50 text-blue-700',
+      },
+      {
+        href: '/admin/content',
+        title: 'Edit Website',
+        desc: 'Update your website content',
+        icon: '✏️',
+        color: 'bg-purple-50 text-purple-700',
+      },
+      {
+        href: centre?.domain || '/',
+        title: 'View Website',
+        desc: 'See your live website',
+        icon: '🌐',
+        color: 'bg-green-50 text-green-700',
+        external: true,
+      },
+      {
+        href: '/admin/settings',
+        title: 'Settings',
+        desc: 'Configure your organization',
+        icon: '⚙️',
+        color: 'bg-amber-50 text-amber-700',
+      },
+    ];
+  }
 
   return (
     <AdminLayout>
