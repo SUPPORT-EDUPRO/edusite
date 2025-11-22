@@ -1,35 +1,13 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@supabase/supabase-js'
 
-const supabaseUrl = 'https://bppuzibjlxgfwrujzfsz.supabase.co';
-const serviceRoleKey = process.env.SERVICE_ROLE_KEY;
+const supabase = createClient(
+  'https://bppuzibjlxgfwrujzfsz.supabase.co',
+  'REDACTED_USE_SUPABASE_SERVICE_ROLE_KEY_ENV_________________________________________________________________________________________________________________________________________________________________________________'
+)
 
-const supabase = createClient(supabaseUrl, serviceRoleKey);
+const { data, error } = await supabase.rpc('exec_sql', {
+  sql: `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name LIKE '%user%' OR table_name LIKE '%admin%' ORDER BY table_name;`
+})
 
-console.log('📊 Checking existing tables...\n');
-
-const tables = [
-  'centres',
-  'centre_domains',
-  'pages',
-  'sections',
-  'templates',
-  'template_variants',
-  'template_blocks',
-  'cms_users',
-  'memberships',
-  'navigation_items',
-  'media_assets',
-];
-
-for (const table of tables) {
-  const { error } = await supabase
-    .from(table)
-    .select('count')
-    .limit(1);
-  
-  if (error) {
-    console.log(`❌ ${table}: does not exist`);
-  } else {
-    console.log(`✅ ${table}: exists`);
-  }
-}
+console.log('Tables:', data)
+console.log('Error:', error)
