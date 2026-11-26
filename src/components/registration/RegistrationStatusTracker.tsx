@@ -94,7 +94,7 @@ export function RegistrationStatusTracker({
             autoComplete="off"
             className="mt-2 w-full rounded-xl border border-[#cbd7e7] px-4 py-3 font-mono font-semibold outline-none focus:border-[#7651d6] focus:ring-2 focus:ring-[#7651d6]/20"
             onChange={(event) => setReference(event.target.value)}
-            placeholder="REG-2027-..."
+            placeholder="e.g. AMAHLE MOKOENA-2027"
             required
             value={reference}
           />

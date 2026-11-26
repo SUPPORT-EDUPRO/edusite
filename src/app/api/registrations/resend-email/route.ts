@@ -82,8 +82,19 @@ export async function POST(request: NextRequest) {
     );
 
     if (!emailResponse.ok) {
-      const emailError = await emailResponse.json();
-      console.error('Failed to send email:', emailError);
+      // Read as text first: a gateway error may not be JSON, and .json() would then throw and hide it.
+      const emailErrorBody = await emailResponse.text().catch(() => '');
+      let emailError: { error?: string } = {};
+      try {
+        emailError = JSON.parse(emailErrorBody) ?? {};
+      } catch {
+        // Non-JSON body: logged below as raw text.
+      }
+      console.error(
+        'Failed to send email:',
+        emailResponse.status,
+        emailErrorBody.slice(0, 1000),
+      );
       return NextResponse.json(
         { error: `Failed to send email: ${emailError.error || 'Unknown error'}` },
         { status: 500 },

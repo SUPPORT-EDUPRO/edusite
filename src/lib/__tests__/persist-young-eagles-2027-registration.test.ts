@@ -68,6 +68,8 @@ describe('persistYoungEagles2027Registration', () => {
     expect(built.row.discount_amount).toBe(400);
     expect(built.row.registration_fee_amount).toBe(0);
     expect(built.row.terms_accepted).toBe(true);
+    expect(built.paymentReferenceBase).toBe(`AMAHLE MOKOENA-${CURRENT_ACADEMIC_YEAR}`);
+    expect(built.row.payment_reference).toBe(`AMAHLE MOKOENA-${CURRENT_ACADEMIC_YEAR}`);
   });
 
   it('rejects a forged organization id', () => {
@@ -90,6 +92,9 @@ describe('persistYoungEagles2027Registration', () => {
           },
           eq() {
             return this;
+          },
+          async ilike() {
+            return { data: [] };
           },
           async maybeSingle() {
             return { data: inserted ? { id: 'existing', status: 'pending' } : null };
@@ -115,9 +120,11 @@ describe('persistYoungEagles2027Registration', () => {
       campaign: null,
     });
     expect(first.id).toBe('reg-1');
+    expect(first.paymentReference).toBe(`AMAHLE MOKOENA-${CURRENT_ACADEMIC_YEAR}`);
     expect(inserted?.academic_year).toBe(CURRENT_ACADEMIC_YEAR);
     expect(inserted?.organization_id).toBe(YOUNG_EAGLES_ORGANIZATION_ID);
     expect(inserted?.status).toBe('pending');
+    expect(inserted?.payment_reference).toBe(`AMAHLE MOKOENA-${CURRENT_ACADEMIC_YEAR}`);
 
     await expect(
       persistYoungEagles2027Registration(client as never, {
@@ -126,5 +133,45 @@ describe('persistYoungEagles2027Registration', () => {
         campaign: null,
       }),
     ).rejects.toThrow('already exists');
+  });
+
+  it('appends a disambiguating suffix when the name reference is already in use', async () => {
+    const client = {
+      from() {
+        return {
+          select() {
+            return this;
+          },
+          eq() {
+            return this;
+          },
+          async ilike(_column: string, pattern: string) {
+            const base = pattern.replace(/%$/, '');
+            return { data: [{ payment_reference: base }] };
+          },
+          async maybeSingle() {
+            return { data: null };
+          },
+          insert(row: Record<string, unknown>) {
+            return {
+              select() {
+                return this;
+              },
+              async single() {
+                expect(row.payment_reference).toBe(`AMAHLE MOKOENA-${CURRENT_ACADEMIC_YEAR}-2`);
+                return { data: { id: 'reg-2' }, error: null };
+              },
+            };
+          },
+        };
+      },
+    };
+
+    const result = await persistYoungEagles2027Registration(client as never, {
+      organizationId: YOUNG_EAGLES_ORGANIZATION_ID,
+      values,
+      campaign: null,
+    });
+    expect(result.paymentReference).toBe(`AMAHLE MOKOENA-${CURRENT_ACADEMIC_YEAR}-2`);
   });
 });

@@ -87,7 +87,13 @@ export async function POST(request: NextRequest) {
     });
 
     if (!emailResponse.ok) {
-      console.error('Failed to send confirmation email:', emailResponse.status);
+      // Log the send-email function's reply (it carries Resend's error) so a failed send is diagnosable.
+      const emailErrorBody = await emailResponse.text().catch(() => '');
+      console.error(
+        'Failed to send confirmation email:',
+        emailResponse.status,
+        emailErrorBody.slice(0, 1000),
+      );
       return NextResponse.json({ error: 'Failed to send email' }, { status: 500 });
     }
 

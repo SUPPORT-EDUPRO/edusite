@@ -1,10 +1,10 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
+import { REGISTRATION_REFERENCE_PATTERN as REFERENCE_PATTERN } from '@/lib/proof-of-payment';
 import { getServiceRoleClient } from '@/lib/supabase';
 import { YOUNG_EAGLES_ORGANIZATION_ID } from '@/lib/young-eagles-registration';
 
-const REFERENCE_PATTERN = /^REG-\d{4}-\d{10,}-[A-Z0-9]{5}$/;
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_LOOKUPS_PER_WINDOW = 12;
 const recentLookups = new Map<string, number[]>();

@@ -41,11 +41,61 @@ export function splitPersonName(fullName: string): { firstName: string; lastName
   };
 }
 
-function buildPaymentReference(): string {
+const MAX_REFERENCE_NAME_LENGTH = 40;
+
+function randomPaymentReference(): string {
   return `REG-${CURRENT_ACADEMIC_YEAR}-${Date.now()}-${Math.random()
     .toString(36)
     .slice(2, 7)
     .toUpperCase()}`;
+}
+
+/**
+ * A human-readable, bank-statement-friendly starting point for the payment reference,
+ * e.g. "AMAHLE MOKOENA-2027". Falls back to '' when the child's name has nothing a
+ * parent could type into an EFT reference field (e.g. a non-Latin script), so the
+ * caller can fall back to the old random reference instead of an empty one.
+ */
+export function buildPaymentReferenceBase(firstName: string, lastName: string): string {
+  const clean = (value: string) => value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  const name = [clean(firstName), clean(lastName)]
+    .filter(Boolean)
+    .join(' ')
+    .slice(0, MAX_REFERENCE_NAME_LENGTH)
+    .trim();
+  return name ? `${name}-${CURRENT_ACADEMIC_YEAR}` : '';
+}
+
+/**
+ * Appends -2, -3, ... when another registration at this school already used the
+ * same name-based reference, so two "JOHN SMITH-2027" applications stay distinguishable
+ * on a bank statement. Falls back to the old random format if the base is unusable.
+ */
+export async function resolveUniquePaymentReference(
+  client: RegistrationQueryClient,
+  organizationId: string,
+  base: string,
+): Promise<string> {
+  if (!base) return randomPaymentReference();
+
+  const { data } = await client
+    .from('registration_requests')
+    .select('payment_reference')
+    .eq('organization_id', organizationId)
+    .ilike('payment_reference', `${base}%`);
+
+  const used = new Set(
+    ((data ?? []) as { payment_reference: string | null }[]).map((entry) =>
+      String(entry.payment_reference ?? '').toUpperCase(),
+    ),
+  );
+  if (!used.has(base)) return base;
+
+  for (let suffix = 2; suffix <= 99; suffix += 1) {
+    const candidate = `${base}-${suffix}`;
+    if (!used.has(candidate)) return candidate;
+  }
+  return randomPaymentReference();
 }
 
 export function buildYoungEagles2027RegistrationRow(input: PersistYoungEagles2027Input) {
@@ -59,10 +109,10 @@ export function buildYoungEagles2027RegistrationRow(input: PersistYoungEagles202
     typedCode: input.campaign?.code,
     baseFeeRand: YOUNG_EAGLES_REGISTRATION_FEE_RAND,
   });
-  const paymentReference = buildPaymentReference();
+  const paymentReferenceBase = buildPaymentReferenceBase(child.firstName, child.lastName);
 
   return {
-    paymentReference,
+    paymentReferenceBase,
     persistFields,
     row: {
       organization_id: YOUNG_EAGLES_ORGANIZATION_ID,
@@ -99,7 +149,7 @@ export function buildYoungEagles2027RegistrationRow(input: PersistYoungEagles202
       consent_photography: input.values.mediaPermission === 'yes',
       consent_marketing: input.values.contactConsent,
       terms_accepted: input.values.termsConsent,
-      payment_reference: paymentReference,
+      payment_reference: paymentReferenceBase || randomPaymentReference(),
       documents: {
         source: 'young-eagles-2027',
         school_name: YOUNG_EAGLES_SCHOOL_NAME,
@@ -122,7 +172,11 @@ export async function persistYoungEagles2027Registration(
   client: RegistrationQueryClient,
   input: PersistYoungEagles2027Input,
 ): Promise<PersistYoungEagles2027Result> {
-  const { paymentReference, persistFields, row } = buildYoungEagles2027RegistrationRow(input);
+  const { paymentReferenceBase, persistFields, row } = buildYoungEagles2027RegistrationRow(input);
+  const paymentReference = paymentReferenceBase
+    ? await resolveUniquePaymentReference(client, YOUNG_EAGLES_ORGANIZATION_ID, paymentReferenceBase)
+    : row.payment_reference;
+  row.payment_reference = paymentReference;
 
   if (row.student_dob) {
     const { data: existing } = await client

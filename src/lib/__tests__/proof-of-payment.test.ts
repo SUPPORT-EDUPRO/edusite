@@ -34,7 +34,10 @@ describe('validateProofOfPaymentFile', () => {
 describe('registration reference pattern and error mapping', () => {
   it('matches references the form generates', () => {
     expect(REGISTRATION_REFERENCE_PATTERN.test('REG-2027-1791977674747-H9VKH')).toBe(true);
+    expect(REGISTRATION_REFERENCE_PATTERN.test('AMAHLE MOKOENA-2027')).toBe(true);
+    expect(REGISTRATION_REFERENCE_PATTERN.test('AMAHLE MOKOENA-2027-2')).toBe(true);
     expect(REGISTRATION_REFERENCE_PATTERN.test('reg-2027')).toBe(false);
+    expect(REGISTRATION_REFERENCE_PATTERN.test('amahle mokoena-2027')).toBe(false);
   });
 
   it('maps DashPro upload errors to parent-friendly messages', () => {

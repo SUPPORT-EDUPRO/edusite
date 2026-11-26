@@ -329,8 +329,15 @@ export async function POST(request: NextRequest) {
             }),
           },
         );
-        if (!emailResponse.ok)
-          console.error('[approve] Welcome email failed:', emailResponse.status);
+        if (!emailResponse.ok) {
+          // Include the send-email function's reply (it carries Resend's error) for diagnosis.
+          const emailErrorBody = await emailResponse.text().catch(() => '');
+          console.error(
+            '[approve] Welcome email failed:',
+            emailResponse.status,
+            emailErrorBody.slice(0, 1000),
+          );
+        }
       } catch (emailError) {
         console.error('[approve] Welcome email error:', emailError);
       }
