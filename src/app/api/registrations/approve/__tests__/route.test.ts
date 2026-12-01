@@ -8,7 +8,7 @@
  * pending, unverified payment, missing email), the happy path for an already-linked
  * parent/learner, and the full new-parent-and-new-learner path through to the welcome
  * email - including, per this session's logging fix, that a failed welcome-email send logs
- * the full response body alongside the status and still returns a 200 success response
+ * the sanitized error alongside the status and still returns a 200 success response
  * (the approval itself must not be undone by an email failure).
  *
  * Supabase is stubbed with a small fluent/thenable chain so the route's mix of
@@ -37,6 +37,11 @@ jest.mock('@/lib/auth', () => ({
   createClient: jest.fn(() => ({ rpc: jest.fn().mockResolvedValue({ error: null }) })),
 }));
 
+jest.mock('@/lib/email/transactional', () => ({
+  sendTransactionalEmail: jest.fn(),
+}));
+
+import { sendTransactionalEmail } from '@/lib/email/transactional';
 import {
   assertCanManageSchool,
   registrationAuthErrorResponse,
@@ -54,7 +59,18 @@ function makeRequest(body: unknown): NextRequest {
  *  `await supabase.from(...).update(...).eq(...)` resolve to the same queued result. */
 function chain(result: unknown) {
   const handler: Record<string, unknown> = {};
-  for (const method of ['select', 'eq', 'ilike', 'is', 'like', 'order', 'limit', 'insert', 'update', 'upsert']) {
+  for (const method of [
+    'select',
+    'eq',
+    'ilike',
+    'is',
+    'like',
+    'order',
+    'limit',
+    'insert',
+    'update',
+    'upsert',
+  ]) {
     handler[method] = jest.fn(() => handler);
   }
   handler.maybeSingle = jest.fn(async () => result);
@@ -75,7 +91,9 @@ function makeSupabaseStub(queue: QueuedCall[], authAdminCreateUser?: unknown) {
     const next = remaining.shift();
     if (!next) throw new Error(`Unexpected extra supabase.from('${table}') call - queue was empty`);
     if (next.table !== table) {
-      throw new Error(`Expected supabase.from('${next.table}') next but the route called '${table}'`);
+      throw new Error(
+        `Expected supabase.from('${next.table}') next but the route called '${table}'`,
+      );
     }
     return chain(next.result);
   });
@@ -112,6 +130,11 @@ describe('POST /api/registrations/approve', () => {
   beforeEach(() => {
     errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     (global.fetch as unknown) = jest.fn();
+    (sendTransactionalEmail as jest.Mock).mockResolvedValue({
+      ok: true,
+      messageId: 'msg_1',
+      status: 200,
+    });
     process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
     process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role-key';
     (requireRegistrationStaff as jest.Mock).mockResolvedValue({
@@ -154,7 +177,9 @@ describe('POST /api/registrations/approve', () => {
 
   it('returns 404 when the registration does not exist', async () => {
     (getServiceRoleClient as jest.Mock).mockReturnValue(
-      makeSupabaseStub([{ table: 'registration_requests', result: { data: null, error: { message: 'none' } } }]),
+      makeSupabaseStub([
+        { table: 'registration_requests', result: { data: null, error: { message: 'none' } } },
+      ]),
     );
 
     const response = await POST(makeRequest({ registrationId: REGISTRATION_ID }));
@@ -258,8 +283,18 @@ describe('POST /api/registrations/approve', () => {
       guardian_email: 'JANE@EXAMPLE.COM',
       edudash_student_id: 'student-1',
     };
-    const existingProfile = { id: 'parent-1', role: 'parent', preschool_id: 'org-1', organization_id: 'org-1' };
-    const studentRow = { id: 'student-1', student_id: 'YOU-26-0001', first_name: 'Sam', last_name: 'Parent' };
+    const existingProfile = {
+      id: 'parent-1',
+      role: 'parent',
+      preschool_id: 'org-1',
+      organization_id: 'org-1',
+    };
+    const studentRow = {
+      id: 'student-1',
+      student_id: 'YOU-26-0001',
+      first_name: 'Sam',
+      last_name: 'Parent',
+    };
 
     const supabase = makeSupabaseStub([
       { table: 'registration_requests', result: { data: registration, error: null } },
@@ -280,18 +315,21 @@ describe('POST /api/registrations/approve', () => {
       data: {
         parent: {
           email: 'jane@example.com',
-          appDownloadLinks: { android: 'https://edudashpro.org.za', ios: 'https://edudashpro.org.za' },
+          appDownloadLinks: {
+            android: 'https://edudashpro.org.za',
+            ios: 'https://edudashpro.org.za',
+          },
         },
         student: { id: 'student-1', studentId: 'YOU-26-0001', name: 'Sam Parent', created: false },
       },
     });
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect(sendTransactionalEmail).not.toHaveBeenCalled();
     expect(supabase.assertQueueDrained()).toBe(true);
   });
 
   it(
     'creates a new parent and learner, and - when the welcome email send fails - logs the ' +
-      'full response body with the status while still returning the approval as a success',
+      'sanitized error with the status while still returning the approval as a success',
     async () => {
       const registration = {
         ...BASE_REGISTRATION,
@@ -317,14 +355,20 @@ describe('POST /api/registrations/approve', () => {
           { table: 'students', result: { data: newStudentRow, error: null } }, // insert the new learner
           { table: 'student_fees', result: { count: 0 } }, // no fees yet
           { table: 'fee_structures', result: { data: [] } }, // none configured: nothing to bill yet
-          { table: 'registration_requests', result: { data: [{ id: REGISTRATION_ID }], error: null } },
+          {
+            table: 'registration_requests',
+            result: { data: [{ id: REGISTRATION_ID }], error: null },
+          },
           { table: 'preschools', result: { data: { name: 'Test School' } } }, // school name for the welcome email
         ],
         { data: { user: { id: 'new-parent-id' } }, error: null },
       );
       (getServiceRoleClient as jest.Mock).mockReturnValue(supabase);
-      const resendErrorBody = 'Bad Gateway';
-      (global.fetch as jest.Mock).mockResolvedValue({ ok: false, status: 502, text: async () => resendErrorBody });
+      (sendTransactionalEmail as jest.Mock).mockResolvedValue({
+        ok: false,
+        status: 502,
+        error: 'Resend returned HTTP 502',
+      });
 
       const response = await POST(makeRequest({ registrationId: REGISTRATION_ID }));
 
@@ -337,10 +381,23 @@ describe('POST /api/registrations/approve', () => {
         name: 'Sam Parent',
         created: true,
       });
-      expect(global.fetch).toHaveBeenCalledTimes(1);
-      // The regression this test guards: the status-only console.error this session replaced
-      // with one that also carries the edge function's/Resend's actual error body.
-      expect(errorSpy).toHaveBeenCalledWith('[approve] Welcome email failed:', 502, resendErrorBody);
+      expect(sendTransactionalEmail).toHaveBeenCalledTimes(1);
+      expect(sendTransactionalEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'new.parent@example.com',
+          kind: 'parent_welcome',
+          registrationId: REGISTRATION_ID,
+          organizationId: 'org-1',
+          userId: 'staff-1',
+        }),
+        expect.anything(),
+      );
+      // Keep staff diagnostics without passing an unsanitized provider body through the route.
+      expect(errorSpy).toHaveBeenCalledWith(
+        '[approve] Welcome email failed:',
+        502,
+        'Resend returned HTTP 502',
+      );
       expect(supabase.assertQueueDrained()).toBe(true);
     },
   );

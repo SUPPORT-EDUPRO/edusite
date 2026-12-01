@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
+import { dispatchStaffNotification } from '@/lib/notifications/dispatch';
 import {
   RegistrationInputError,
   submitYoungEagles2027Application,
@@ -50,25 +51,16 @@ export async function POST(request: NextRequest) {
     const registration = await submitYoungEagles2027Application(supabase, values);
 
     // Staff notification is best effort: a delivery problem must never lose a saved application.
-    try {
-      const { error: notificationError } = await supabase.functions.invoke(
-        'notifications-dispatcher',
-        {
-          body: {
-            event_type: 'child_registration_submitted',
-            preschool_id: YOUNG_EAGLES_ORGANIZATION_ID,
-            registration_id: registration.id,
-            child_name: registration.childName,
-            parent_name: registration.guardianName,
-            send_immediately: true,
-          },
-        },
-      );
-      if (notificationError) {
-        console.error('[Registration notification]', notificationError.message);
-      }
-    } catch (notificationError) {
-      console.error('[Registration notification]', notificationError);
+    const notification = await dispatchStaffNotification({
+      event_type: 'child_registration_submitted',
+      preschool_id: YOUNG_EAGLES_ORGANIZATION_ID,
+      registration_id: registration.id,
+      child_name: registration.childName,
+      parent_name: registration.guardianName,
+      send_immediately: true,
+    });
+    if (!notification.ok) {
+      console.error('[Registration notification]', notification.error);
     }
     return NextResponse.json({ success: true, registration }, { status: 200 });
   } catch (error) {

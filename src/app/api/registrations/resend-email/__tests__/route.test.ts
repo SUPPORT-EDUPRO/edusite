@@ -4,10 +4,8 @@
 /**
  * Tests for POST /api/registrations/resend-email
  *
- * Covers: auth/authorization delegation, validation, not-found, the happy path, and -
- * the behavior this session's logging fix targets - that an email-send failure logs the
- * full response body (reading it as text first, so a non-JSON gateway error can't throw
- * and swallow the real error) while the client-facing error message is unchanged.
+ * Covers auth/authorization delegation, validation, not-found, the happy path, and
+ * privacy-safe propagation of email-send failures from the transactional helper.
  */
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
@@ -29,6 +27,11 @@ import {
   registrationAuthErrorResponse,
   requireRegistrationStaff,
 } from '@/lib/registration-staff-auth';
+jest.mock('@/lib/email/transactional', () => ({
+  sendTransactionalEmail: jest.fn(),
+}));
+
+import { sendTransactionalEmail } from '@/lib/email/transactional';
 import { getServiceRoleClient } from '@/lib/supabase';
 
 const REGISTRATION_ID = '22222222-2222-2222-2222-222222222222';
@@ -53,7 +56,11 @@ function makeSupabaseStub({
   registration = REGISTRATION_ROW,
   regError = null as unknown,
   schoolName = 'Young Eagles Education Centre',
-}: { registration?: typeof REGISTRATION_ROW | null; regError?: unknown; schoolName?: string | null } = {}) {
+}: {
+  registration?: typeof REGISTRATION_ROW | null;
+  regError?: unknown;
+  schoolName?: string | null;
+} = {}) {
   return {
     from: jest.fn((table: string) => {
       if (table === 'registration_requests') {
@@ -90,6 +97,11 @@ describe('POST /api/registrations/resend-email', () => {
     errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
     (global.fetch as unknown) = jest.fn();
+    (sendTransactionalEmail as jest.Mock).mockResolvedValue({
+      ok: true,
+      messageId: 'msg_1',
+      status: 200,
+    });
     (requireRegistrationStaff as jest.Mock).mockResolvedValue({
       userId: 'staff-1',
       role: 'principal',
@@ -160,11 +172,21 @@ describe('POST /api/registrations/resend-email', () => {
 
   it('resends the email and returns the guardian email and registration id on success', async () => {
     (getServiceRoleClient as jest.Mock).mockReturnValue(makeSupabaseStub());
-    (global.fetch as jest.Mock).mockResolvedValue({ ok: true });
 
     const response = await POST(makeRequest({ registrationId: REGISTRATION_ID }));
 
     expect(response.status).toBe(200);
+    expect(sendTransactionalEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'jane@example.com',
+        kind: 'registration_confirmation_resend',
+        registrationId: REGISTRATION_ID,
+        organizationId: 'org-1',
+        userId: 'staff-1',
+      }),
+      expect.anything(),
+    );
+    expect(global.fetch).not.toHaveBeenCalled();
     expect(await response.json()).toEqual({
       success: true,
       message: 'Email resent successfully',
@@ -172,28 +194,29 @@ describe('POST /api/registrations/resend-email', () => {
     });
   });
 
-  it('logs the status and full JSON error body, and surfaces the message, on a JSON failure response', async () => {
+  it('surfaces the Resend error to staff and logs the status when the send fails', async () => {
     (getServiceRoleClient as jest.Mock).mockReturnValue(makeSupabaseStub());
-    const bodyText = JSON.stringify({ error: 'Rate limit exceeded' });
-    (global.fetch as jest.Mock).mockResolvedValue({ ok: false, status: 429, text: async () => bodyText });
+    (sendTransactionalEmail as jest.Mock).mockResolvedValue({
+      ok: false,
+      status: 429,
+      error: 'Rate limit exceeded',
+    });
 
     const response = await POST(makeRequest({ registrationId: REGISTRATION_ID }));
 
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: 'Failed to send email: Rate limit exceeded' });
-    expect(errorSpy).toHaveBeenCalledWith('Failed to send email:', 429, bodyText);
+    expect(errorSpy).toHaveBeenCalledWith('Failed to send email:', 429, 'Rate limit exceeded');
   });
 
-  it('falls back to "Unknown error" and still logs the raw text when the body is not JSON', async () => {
+  it('shows "Unknown error" when the failure carries no message', async () => {
     (getServiceRoleClient as jest.Mock).mockReturnValue(makeSupabaseStub());
-    const bodyText = '<html>502 Bad Gateway</html>';
-    (global.fetch as jest.Mock).mockResolvedValue({ ok: false, status: 502, text: async () => bodyText });
+    (sendTransactionalEmail as jest.Mock).mockResolvedValue({ ok: false, status: 502 });
 
     const response = await POST(makeRequest({ registrationId: REGISTRATION_ID }));
 
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: 'Failed to send email: Unknown error' });
-    expect(errorSpy).toHaveBeenCalledWith('Failed to send email:', 502, bodyText);
   });
 
   it('returns Internal server error when an unexpected exception is thrown', async () => {

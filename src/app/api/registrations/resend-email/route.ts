@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { sendTransactionalEmail } from '@/lib/email/transactional';
 import { generateRegistrationConfirmation } from '@/lib/email-templates/registration-confirmation';
 import {
   assertCanManageSchool,
@@ -62,46 +63,29 @@ export async function POST(request: NextRequest) {
       paymentReference: registration.payment_reference,
     });
 
-    // Call send-email Edge Function
-    const emailResponse = await fetch(
-      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/send-email`,
+    // Sent straight through Resend (see lib/email/transactional.ts), recorded against this staff member.
+    const sent = await sendTransactionalEmail(
       {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
-        },
-        body: JSON.stringify({
-          to: registration.guardian_email,
-          subject: emailContent.subject,
-          body: emailContent.html,
-          is_html: true,
-          confirmed: true,
-        }),
+        to: registration.guardian_email,
+        subject: emailContent.subject,
+        html: emailContent.html,
+        kind: 'registration_confirmation_resend',
+        registrationId: registration.id,
+        organizationId: registration.organization_id,
+        userId: staff.userId,
       },
+      supabase,
     );
 
-    if (!emailResponse.ok) {
-      // Read as text first: a gateway error may not be JSON, and .json() would then throw and hide it.
-      const emailErrorBody = await emailResponse.text().catch(() => '');
-      let emailError: { error?: string } = {};
-      try {
-        emailError = JSON.parse(emailErrorBody) ?? {};
-      } catch {
-        // Non-JSON body: logged below as raw text.
-      }
-      console.error(
-        'Failed to send email:',
-        emailResponse.status,
-        emailErrorBody.slice(0, 1000),
-      );
+    if (!sent.ok) {
+      console.error('Failed to send email:', sent.status, sent.error);
       return NextResponse.json(
-        { error: `Failed to send email: ${emailError.error || 'Unknown error'}` },
+        { error: `Failed to send email: ${sent.error || 'Unknown error'}` },
         { status: 500 },
       );
     }
 
-    console.log('Confirmation email resent successfully to:', registration.guardian_email);
+    console.log('Confirmation email resent for registration:', registration.id);
 
     return NextResponse.json({
       success: true,

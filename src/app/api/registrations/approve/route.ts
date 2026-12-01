@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { CURRENT_ACADEMIC_YEAR } from '@/lib/academic-year';
 import { createClient } from '@/lib/auth';
+import { sendTransactionalEmail } from '@/lib/email/transactional';
 import { generateParentWelcomeEmail } from '@/lib/email-templates/parent-welcome';
 import {
   formatStudentId,
@@ -312,31 +313,20 @@ export async function POST(request: NextRequest) {
           androidAppUrl: PWA_URL,
           iosAppUrl: PWA_URL,
         });
-        const emailResponse = await fetch(
-          `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/send-email`,
+        const sent = await sendTransactionalEmail(
           {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
-            },
-            body: JSON.stringify({
-              to: guardianEmail,
-              subject: emailContent.subject,
-              body: emailContent.html,
-              is_html: true,
-              confirmed: true,
-            }),
+            to: guardianEmail,
+            subject: emailContent.subject,
+            html: emailContent.html,
+            kind: 'parent_welcome',
+            registrationId,
+            organizationId: schoolId,
+            userId: staff.userId,
           },
+          supabase,
         );
-        if (!emailResponse.ok) {
-          // Include the send-email function's reply (it carries Resend's error) for diagnosis.
-          const emailErrorBody = await emailResponse.text().catch(() => '');
-          console.error(
-            '[approve] Welcome email failed:',
-            emailResponse.status,
-            emailErrorBody.slice(0, 1000),
-          );
+        if (!sent.ok) {
+          console.error('[approve] Welcome email failed:', sent.status, sent.error);
         }
       } catch (emailError) {
         console.error('[approve] Welcome email error:', emailError);

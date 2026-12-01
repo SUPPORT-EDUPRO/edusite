@@ -34,6 +34,28 @@ describe('registration follow-up experience', () => {
     );
   });
 
+  it('tells the parent the confirmation email did not go out and shows the reference to quote', () => {
+    render(
+      <SubmittedConfirmation
+        confirmationEmailSent={false}
+        registration={{
+          id: 'registration-1',
+          paymentReference: 'REG-2027-1792000000000-ABCDE',
+          registrationFeeAmount: 400,
+          discountAmount: 0,
+          campaignCode: null,
+          guardianEmail: 'parent@example.com',
+          guardianName: 'Parent Name',
+          childName: 'Olivia Martin',
+        }}
+      />,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/could not send/i);
+    expect(screen.getByRole('alert')).toHaveTextContent('REG-2027-1792000000000-ABCDE');
+    expect(screen.queryByText(/is being sent to/i)).not.toBeInTheDocument();
+  });
+
   it('looks up an application without placing the parent email in the URL', async () => {
     const user = userEvent.setup();
     const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue(

@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
+import { dispatchStaffNotification } from '@/lib/notifications/dispatch';
 import {
   proofUploadErrorMessage,
   REGISTRATION_REFERENCE_PATTERN,
@@ -122,27 +123,18 @@ export async function POST(request: NextRequest) {
   }
 
   // Best effort: tell the principal and admins. A failed notification never fails the upload.
-  try {
-    const { error: notificationError } = await supabase.functions.invoke(
-      'notifications-dispatcher',
-      {
-        body: {
-          event_type: 'pop_uploaded',
-          preschool_id: YOUNG_EAGLES_ORGANIZATION_ID,
-          student_name:
-            `${registration.student_first_name || ''} ${registration.student_last_name || ''}`.trim(),
-          parent_name: registration.guardian_name,
-          payment_amount: registration.registration_fee_amount,
-          payment_reference: registration.payment_reference,
-          send_immediately: true,
-        },
-      },
-    );
-    if (notificationError) {
-      console.error('[Proof of payment notification]', notificationError.message);
-    }
-  } catch (notificationError) {
-    console.error('[Proof of payment notification]', notificationError);
+  const notification = await dispatchStaffNotification({
+    event_type: 'pop_uploaded',
+    preschool_id: YOUNG_EAGLES_ORGANIZATION_ID,
+    student_name:
+      `${registration.student_first_name || ''} ${registration.student_last_name || ''}`.trim(),
+    parent_name: registration.guardian_name,
+    payment_amount: registration.registration_fee_amount,
+    payment_reference: registration.payment_reference,
+    send_immediately: true,
+  });
+  if (!notification.ok) {
+    console.error('[Proof of payment notification]', notification.error);
   }
 
   return NextResponse.json({ success: true });

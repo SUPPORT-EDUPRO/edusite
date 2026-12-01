@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { sendTransactionalEmail } from '@/lib/email/transactional';
 import { generateRegistrationConfirmation } from '@/lib/email-templates/registration-confirmation';
 import { getServiceRoleClient } from '@/lib/supabase';
 
@@ -65,35 +66,20 @@ export async function POST(request: NextRequest) {
       paymentReference: registration.payment_reference ?? undefined,
     });
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-    if (!supabaseUrl) {
-      return NextResponse.json({ error: 'Supabase URL is not configured' }, { status: 500 });
-    }
-
-    const emailResponse = await fetch(`${supabaseUrl}/functions/v1/send-email`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
-      },
-      body: JSON.stringify({
+    const sent = await sendTransactionalEmail(
+      {
         to: registration.guardian_email,
-        from: 'noreply@edudashpro.org.za',
         subject,
-        body: html,
-        is_html: true,
-        confirmed: true,
-      }),
-    });
+        html,
+        kind: 'registration_confirmation',
+        registrationId: registration.id,
+        organizationId: registration.organization_id,
+      },
+      supabase,
+    );
 
-    if (!emailResponse.ok) {
-      // Log the send-email function's reply (it carries Resend's error) so a failed send is diagnosable.
-      const emailErrorBody = await emailResponse.text().catch(() => '');
-      console.error(
-        'Failed to send confirmation email:',
-        emailResponse.status,
-        emailErrorBody.slice(0, 1000),
-      );
+    if (!sent.ok) {
+      console.error('Failed to send confirmation email:', sent.status, sent.error);
       return NextResponse.json({ error: 'Failed to send email' }, { status: 500 });
     }
 

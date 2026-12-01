@@ -69,3 +69,16 @@ After Vercel deploys, check that the form works:
 - Check for errors
 - Verify `NEXT_PUBLIC_SUPABASE_URL` is set correctly
 - Ensure Edge Function is deployed: `supabase functions list`
+
+## Registration emails (added Dec 2026)
+
+Server-only variables the registration routes read in Vercel (Production):
+
+- `RESEND_API_KEY` – parent emails (confirmation, resend, welcome) are sent straight through
+  Resend from `src/lib/email/transactional.ts`. Optional `REGISTRATION_EMAIL_FROM` overrides the
+  default sender (`Young Eagles Preschool <noreply@edudashpro.org.za>`).
+- `SUPABASE_FUNCTIONS_SECRET_KEY` – the Supabase project's **secret key** (the same one the edge
+  functions hold as their own `SUPABASE_SERVICE_ROLE_KEY`). Used only by
+  `src/lib/notifications/dispatch.ts` to call `notifications-dispatcher` for staff notifications.
+  Do NOT reuse `SUPABASE_SERVICE_ROLE_KEY` (legacy JWT) for this: the function rejects it with 401.
+  Never expose it with a `NEXT_PUBLIC_` prefix.

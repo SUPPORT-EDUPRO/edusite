@@ -17,6 +17,11 @@ jest.mock('@/lib/supabase', () => ({
   getServiceRoleClient: jest.fn(),
 }));
 
+jest.mock('@/lib/email/transactional', () => ({
+  sendTransactionalEmail: jest.fn(),
+}));
+
+import { sendTransactionalEmail } from '@/lib/email/transactional';
 import { getServiceRoleClient } from '@/lib/supabase';
 
 const VALID_REGISTRATION_ID = '11111111-1111-1111-1111-111111111111';
@@ -47,6 +52,11 @@ describe('POST /api/registrations/send-confirmation', () => {
     process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role-key';
     errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     (global.fetch as unknown) = jest.fn();
+    (sendTransactionalEmail as jest.Mock).mockResolvedValue({
+      ok: true,
+      messageId: 'msg_1',
+      status: 200,
+    });
   });
 
   afterEach(() => {
@@ -56,14 +66,18 @@ describe('POST /api/registrations/send-confirmation', () => {
   });
 
   it('rejects a missing or malformed registrationId before touching the database', async () => {
-    const response = await POST(makeRequest({ registrationId: 'not-a-uuid', parentEmail: 'a@b.com' }));
+    const response = await POST(
+      makeRequest({ registrationId: 'not-a-uuid', parentEmail: 'a@b.com' }),
+    );
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: 'Missing required fields' });
     expect(getServiceRoleClient).not.toHaveBeenCalled();
   });
 
   it('returns the same 403 for an unknown registration as for a wrong email (does not reveal which)', async () => {
-    (getServiceRoleClient as jest.Mock).mockReturnValue(makeSupabaseStub({ registration_requests: null }));
+    (getServiceRoleClient as jest.Mock).mockReturnValue(
+      makeSupabaseStub({ registration_requests: null }),
+    );
 
     const response = await POST(
       makeRequest({ registrationId: VALID_REGISTRATION_ID, parentEmail: 'nobody@example.com' }),
@@ -142,8 +156,6 @@ describe('POST /api/registrations/send-confirmation', () => {
         preschools: { name: 'Young Eagles Preschool' },
       }),
     );
-    (global.fetch as jest.Mock).mockResolvedValue({ ok: true, text: async () => '{}' });
-
     const response = await POST(
       makeRequest({ registrationId: VALID_REGISTRATION_ID, parentEmail: 'jane@example.com' }),
     );
@@ -153,16 +165,22 @@ describe('POST /api/registrations/send-confirmation', () => {
       success: true,
       message: 'Confirmation email sent successfully',
     });
-    expect(global.fetch).toHaveBeenCalledWith(
-      'https://example.supabase.co/functions/v1/send-email',
+    // The route delegates direct Resend handling to the transactional helper.
+    expect(sendTransactionalEmail).toHaveBeenCalledWith(
       expect.objectContaining({
-        method: 'POST',
-        headers: expect.objectContaining({ Authorization: 'Bearer service-role-key' }),
+        to: 'jane@example.com',
+        kind: 'registration_confirmation',
+        registrationId: VALID_REGISTRATION_ID,
+        organizationId: 'org-1',
       }),
+      expect.anything(),
     );
+    // A public request has no signed-in user: none may be invented or borrowed.
+    expect((sendTransactionalEmail as jest.Mock).mock.calls[0][0]).not.toHaveProperty('userId');
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
-  it('logs the full Resend/edge-function error body (not just the status) when the send fails', async () => {
+  it('logs the Resend error (not just the status) when the send fails', async () => {
     (getServiceRoleClient as jest.Mock).mockReturnValue(
       makeSupabaseStub({
         registration_requests: {
@@ -180,11 +198,10 @@ describe('POST /api/registrations/send-confirmation', () => {
         preschools: { name: 'Young Eagles Preschool' },
       }),
     );
-    const resendErrorBody = JSON.stringify({ message: 'Domain not verified', name: 'validation_error' });
-    (global.fetch as jest.Mock).mockResolvedValue({
+    (sendTransactionalEmail as jest.Mock).mockResolvedValue({
       ok: false,
       status: 422,
-      text: async () => resendErrorBody,
+      error: 'Domain not verified',
     });
 
     const response = await POST(
@@ -198,70 +215,8 @@ describe('POST /api/registrations/send-confirmation', () => {
     expect(errorSpy).toHaveBeenCalledWith(
       'Failed to send confirmation email:',
       422,
-      resendErrorBody,
+      'Domain not verified',
     );
-  });
-
-  it('does not throw and still returns 500 when the failing response has no readable body', async () => {
-    (getServiceRoleClient as jest.Mock).mockReturnValue(
-      makeSupabaseStub({
-        registration_requests: {
-          id: VALID_REGISTRATION_ID,
-          organization_id: 'org-1',
-          guardian_name: 'Jane Parent',
-          guardian_email: 'jane@example.com',
-          student_first_name: 'Sam',
-          student_last_name: 'Parent',
-          registration_fee_amount: 400,
-          discount_amount: 0,
-          payment_reference: 'REF-1',
-          created_at: new Date().toISOString(),
-        },
-        preschools: { name: 'Young Eagles Preschool' },
-      }),
-    );
-    (global.fetch as jest.Mock).mockResolvedValue({
-      ok: false,
-      status: 502,
-      text: async () => {
-        throw new Error('stream already consumed');
-      },
-    });
-
-    const response = await POST(
-      makeRequest({ registrationId: VALID_REGISTRATION_ID, parentEmail: 'jane@example.com' }),
-    );
-
-    expect(response.status).toBe(500);
-    expect(errorSpy).toHaveBeenCalledWith('Failed to send confirmation email:', 502, '');
-  });
-
-  it('returns 500 without crashing when NEXT_PUBLIC_SUPABASE_URL is not configured', async () => {
-    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
-    (getServiceRoleClient as jest.Mock).mockReturnValue(
-      makeSupabaseStub({
-        registration_requests: {
-          id: VALID_REGISTRATION_ID,
-          organization_id: 'org-1',
-          guardian_name: 'Jane Parent',
-          guardian_email: 'jane@example.com',
-          student_first_name: 'Sam',
-          student_last_name: 'Parent',
-          registration_fee_amount: 400,
-          discount_amount: 0,
-          payment_reference: 'REF-1',
-          created_at: new Date().toISOString(),
-        },
-      }),
-    );
-
-    const response = await POST(
-      makeRequest({ registrationId: VALID_REGISTRATION_ID, parentEmail: 'jane@example.com' }),
-    );
-
-    expect(response.status).toBe(500);
-    expect(await response.json()).toEqual({ error: 'Supabase URL is not configured' });
-    expect(global.fetch).not.toHaveBeenCalled();
   });
 
   it('returns 500 and logs when an unexpected exception is thrown', async () => {
