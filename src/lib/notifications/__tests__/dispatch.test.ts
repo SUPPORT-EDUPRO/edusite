@@ -48,6 +48,16 @@ describe('dispatchStaffNotification', () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
+  it('reports a clear configuration error when the Supabase URL is missing', async () => {
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+
+    const result = await dispatchStaffNotification({ event_type: 'pop_uploaded' });
+
+    expect(result.ok).toBe(false);
+    expect(result.error).toMatch(/NEXT_PUBLIC_SUPABASE_URL/);
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   it('reports a rejected dispatch with its status and logs it without the key', async () => {
     (global.fetch as jest.Mock).mockResolvedValue({
       ok: false,
@@ -71,6 +81,15 @@ describe('dispatchStaffNotification', () => {
     await expect(dispatchStaffNotification({ event_type: 'x' })).resolves.toEqual({
       ok: false,
       error: 'fetch failed',
+    });
+  });
+
+  it('reports a generic network error when the rejection is not an Error', async () => {
+    (global.fetch as jest.Mock).mockRejectedValue('ECONNRESET');
+
+    await expect(dispatchStaffNotification({ event_type: 'x' })).resolves.toEqual({
+      ok: false,
+      error: 'Network error',
     });
   });
 });

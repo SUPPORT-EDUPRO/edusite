@@ -237,6 +237,26 @@ describe('sendTransactionalEmail', () => {
     );
   });
 
+  it('still reports a successful send when the email_logs insert itself throws, and logs the reason', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ id: 'msg_10' }),
+    });
+    const insert = jest.fn(() => {
+      throw new Error('connection terminated');
+    });
+    const client = { from: jest.fn(() => ({ insert })) } as never;
+
+    const result = await sendTransactionalEmail(STAFF_EMAIL, client);
+
+    expect(result.ok).toBe(true);
+    expect(errorSpy).toHaveBeenCalledWith(
+      '[email_logs] could not record email:',
+      'connection terminated',
+    );
+  });
+
   it('does not put the API key or recipient address in any console output', async () => {
     (global.fetch as jest.Mock).mockResolvedValue({
       ok: false,
