@@ -257,6 +257,89 @@ describe('sendTransactionalEmail', () => {
     );
   });
 
+  it('falls back to the HTTP status when a JSON error body has no usable message field', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: false,
+      status: 400,
+      text: async () => JSON.stringify({ name: 'validation_error', message: '   ' }),
+    });
+
+    const result = await sendTransactionalEmail(EMAIL);
+
+    expect(result).toEqual({ ok: false, status: 400, error: 'Resend returned HTTP 400' });
+  });
+
+  it('leaves messageId unset when a successful Resend response has no string id', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({}),
+    });
+
+    const result = await sendTransactionalEmail(EMAIL);
+
+    expect(result).toEqual({ ok: true, messageId: undefined, status: 200 });
+  });
+
+  it('reports a generic network error when fetch rejects with a non-Error value', async () => {
+    (global.fetch as jest.Mock).mockRejectedValue('timeout');
+
+    const result = await sendTransactionalEmail(EMAIL);
+
+    expect(result).toEqual({ ok: false, error: 'Network error' });
+  });
+
+  it('stores null, not undefined, when a failed send has no error message or registration id', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: false,
+      status: 500,
+      text: async () => '',
+    });
+    const { client, insert } = makeSupabase();
+
+    await sendTransactionalEmail({ ...STAFF_EMAIL, registrationId: undefined }, client);
+
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        error_message: 'Resend returned HTTP 500',
+      }),
+    );
+    const [row] = insert.mock.calls[0] as unknown as [Record<string, unknown>];
+    expect((row.metadata as Record<string, unknown>).registration_id).toBeNull();
+  });
+
+  it('logs null, not undefined, for a skipped public send with no registration id', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ id: 'msg_public' }),
+    });
+    const { client, insert } = makeSupabase();
+
+    await sendTransactionalEmail({ ...EMAIL, registrationId: undefined, userId: undefined }, client);
+
+    expect(insert).not.toHaveBeenCalled();
+    const [, loggedPayload] = logSpy.mock.calls[0];
+    expect(loggedPayload.registrationId).toBeNull();
+  });
+
+  it('logs "unknown error" when the email_logs insert throws a non-Error value', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ id: 'msg_11' }),
+    });
+    const insert = jest.fn(() => {
+      throw 'connection pool exhausted';
+    });
+    const client = { from: jest.fn(() => ({ insert })) } as never;
+
+    const result = await sendTransactionalEmail(STAFF_EMAIL, client);
+
+    expect(result.ok).toBe(true);
+    expect(errorSpy).toHaveBeenCalledWith('[email_logs] could not record email:', 'unknown error');
+  });
+
   it('does not put the API key or recipient address in any console output', async () => {
     (global.fetch as jest.Mock).mockResolvedValue({
       ok: false,
