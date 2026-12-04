@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { schoolSender, sendTransactionalEmail } from '@/lib/email/transactional';
 import { generateRegistrationConfirmation } from '@/lib/email-templates/registration-confirmation';
 import {
   assertCanManageSchool,
@@ -49,6 +50,10 @@ export async function POST(request: NextRequest) {
 
     const schoolName = orgData?.name || 'Young Eagles Education Centre';
 
+    // The fee and discount come from the saved application (a waived fee is 0, not the full fee).
+    const registrationFee = Number(registration.registration_fee_amount ?? 0);
+    const discountAmount = Number(registration.discount_amount ?? 0);
+
     // Generate email content
     const emailContent = generateRegistrationConfirmation({
       parentName: registration.guardian_name,
@@ -56,41 +61,36 @@ export async function POST(request: NextRequest) {
       studentName: `${registration.student_first_name} ${registration.student_last_name}`,
       schoolName: schoolName,
       registrationId: registration.id,
-      registrationFee: registration.registration_fee_amount || 400,
-      discountApplied: registration.discount_amount && registration.discount_amount > 0,
-      originalFee: 400,
+      registrationFee,
+      discountApplied: discountAmount > 0,
+      originalFee: registrationFee + discountAmount,
       paymentReference: registration.payment_reference,
+      proofReceived: Boolean(registration.proof_of_payment_url || registration.payment_verified),
     });
 
-    // Call send-email Edge Function
-    const emailResponse = await fetch(
-      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/send-email`,
+    const sent = await sendTransactionalEmail(
       {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
-        },
-        body: JSON.stringify({
-          to: registration.guardian_email,
-          subject: emailContent.subject,
-          body: emailContent.html,
-          is_html: true,
-          confirmed: true,
-        }),
+        to: registration.guardian_email,
+        subject: emailContent.subject,
+        html: emailContent.html,
+        from: schoolSender(schoolName),
+        kind: 'registration_confirmation_resend',
+        registrationId: registration.id,
+        organizationId: registration.organization_id,
+        userId: staff.userId,
       },
+      supabase,
     );
 
-    if (!emailResponse.ok) {
-      const emailError = await emailResponse.json();
-      console.error('Failed to send email:', emailError);
+    if (!sent.ok) {
+      console.error('Failed to send email:', sent.status, sent.error);
       return NextResponse.json(
-        { error: `Failed to send email: ${emailError.error || 'Unknown error'}` },
+        { error: `Failed to send email: ${sent.error || 'Unknown error'}` },
         { status: 500 },
       );
     }
 
-    console.log('Confirmation email resent successfully to:', registration.guardian_email);
+    console.log('Confirmation email resent for registration:', registration.id);
 
     return NextResponse.json({
       success: true,

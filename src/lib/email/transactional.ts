@@ -45,6 +45,15 @@ function cleanError(message: string): string {
   return message.replace(EMAIL_ADDRESS, '[email]').slice(0, MAX_ERROR_LENGTH);
 }
 
+/** Sender line for a school. Characters that would break the address header are dropped. */
+export function schoolSender(schoolName: string): string {
+  const name = schoolName
+    .replace(/[<>"\r\n,]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return `${name || YOUNG_EAGLES_SCHOOL_NAME} <noreply@edudashpro.org.za>`;
+}
+
 function resendErrorMessage(status: number, bodyText: string): string {
   try {
     const parsed = JSON.parse(bodyText) as { message?: unknown } | null;

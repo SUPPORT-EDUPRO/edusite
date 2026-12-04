@@ -33,6 +33,8 @@ interface RegistrationConfirmationData {
   discountApplied?: boolean;
   originalFee?: number;
   paymentReference?: string;
+  /** The family has already uploaded (or had verified) their proof of payment. */
+  proofReceived?: boolean;
 }
 
 export function generateRegistrationConfirmation(data: RegistrationConfirmationData): {
@@ -49,6 +51,7 @@ export function generateRegistrationConfirmation(data: RegistrationConfirmationD
     discountApplied = false,
     originalFee = YOUNG_EAGLES_REGISTRATION_FEE_RAND,
     paymentReference,
+    proofReceived = false,
   } = data;
 
   const discountLabel =
@@ -94,6 +97,11 @@ export function generateRegistrationConfirmation(data: RegistrationConfirmationD
               <p style="margin: 0 0 25px; color: #333333; font-size: 18px; line-height: 1.6;">
                 We've successfully received your registration for <strong>${studentName}</strong>. Your application is now under review.
               </p>
+              ${
+                proofReceived
+                  ? '<p style="background-color: #e8f5e9; border: 2px solid #28a745; border-radius: 8px; padding: 16px; color: #1b5e20; font-size: 16px;"><strong>We already have your proof of payment. Please do not pay again.</strong> You can ignore the payment and upload steps below.</p>'
+                  : ''
+              }
 
               <!-- To Complete Registration -->
               <div style="width: 100%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 8px; padding: 30px; margin: 40px 0; text-align: center;">
