@@ -1,13 +1,7 @@
-require('dotenv').config({ path: '.env.local' });
 const { createClient } = require('@supabase/supabase-js');
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-if (!supabaseUrl || !supabaseServiceKey) {
-  console.error('❌ Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in environment');
-  process.exit(1);
-}
+const supabaseUrl = 'https://bppuzibjlxgfwrujzfsz.supabase.co';
+const supabaseServiceKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJwcHV6aWJqbHhnZndydWp6ZnN6Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTczMjk1MDEyMywiZXhwIjoyMDQ4NTI2MTIzfQ.m3jCZdivizija6p-5Pqq7NNaNgPLp4IqC5vYCTlxfQjWX2Q';
 
 const supabase = createClient(supabaseUrl, supabaseServiceKey, {
   auth: {

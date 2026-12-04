@@ -45,26 +45,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Claims this send atomically: a concurrent or repeat call only wins the row once,
-    // because the update only matches while the column is still null.
-    const { data: claimed, error: claimError } = await supabase
-      .from('registration_requests')
-      .update({ confirmation_email_sent_at: new Date().toISOString() })
-      .eq('id', registration.id)
-      .is('confirmation_email_sent_at', null)
-      .select('id')
-      .maybeSingle();
-
-    if (claimError) {
-      console.error('Failed to claim confirmation send:', claimError.message);
-      return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
-    }
-
-    if (!claimed) {
-      // Already sent (or being sent) by an earlier call: report success without resending.
-      return NextResponse.json({ success: true, message: 'Confirmation email already sent' });
-    }
-
     const { data: school } = await supabase
       .from('preschools')
       .select('name')
@@ -100,11 +80,6 @@ export async function POST(request: NextRequest) {
 
     if (!sent.ok) {
       console.error('Failed to send confirmation email:', sent.status, sent.error);
-      // Release the claim so a genuine retry after a transient failure isn't blocked forever.
-      await supabase
-        .from('registration_requests')
-        .update({ confirmation_email_sent_at: null })
-        .eq('id', registration.id);
       return NextResponse.json({ error: 'Failed to send email' }, { status: 500 });
     }
 

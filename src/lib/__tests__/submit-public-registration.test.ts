@@ -37,9 +37,6 @@ function fakeClient(options: { campaigns?: unknown[]; existing?: boolean } = {})
         eq() {
           return builder;
         },
-        async ilike() {
-          return { data: [] };
-        },
         then(resolve: (value: unknown) => unknown) {
           return resolve({
             data: table === 'marketing_campaigns' ? (options.campaigns ?? []) : null,

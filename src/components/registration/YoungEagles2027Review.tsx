@@ -86,11 +86,8 @@ export function ReviewAndSubmit({
 
 export function SubmittedConfirmation({
   registration,
-  confirmationEmailSent = true,
 }: {
   registration: SubmitYoungEagles2027Result;
-  /** False when the confirmation email could not be sent; the parent is told and given the reference. */
-  confirmationEmailSent?: boolean;
 }) {
   const feeDue = registration.registrationFeeAmount > 0;
 
@@ -113,22 +110,10 @@ export function SubmittedConfirmation({
           <p className="mt-2 font-mono text-lg font-extrabold break-all text-[#172f56]">
             {registration.paymentReference}
           </p>
-          {confirmationEmailSent ? (
-            <p className="mt-2 text-sm text-[#64748b]">
-              A confirmation with the next steps is being sent to {registration.guardianEmail}.
-              Check your spam folder if it does not arrive shortly.
-            </p>
-          ) : (
-            <p
-              className="mt-3 rounded-xl border border-[#f1c9a5] bg-[#fff6ec] p-3 text-sm leading-6 text-[#8a4b12]"
-              role="alert"
-            >
-              Your application is saved, but we could not send the confirmation email to{' '}
-              {registration.guardianEmail}. Please keep the reference{' '}
-              <strong>{registration.paymentReference}</strong> and contact the school below, and the
-              team will resend it.
-            </p>
-          )}
+          <p className="mt-2 text-sm text-[#64748b]">
+            A confirmation with the next steps is being sent to {registration.guardianEmail}. Check
+            your spam folder if it does not arrive shortly.
+          </p>
         </section>
 
         <ol className="mt-6 grid gap-3 text-left text-sm leading-6 text-[#435775]">

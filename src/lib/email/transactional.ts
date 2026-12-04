@@ -5,8 +5,7 @@
  * registration-email delivery path independent of cross-service function authentication.
  *
  * Staff-triggered sends are recorded in `email_logs` on a best-effort basis. The public confirmation
- * has no signed-in user, which the table requires, so it is only noted in the console for now (see
- * docs/proposals/email-logs-public-sends.md). A logging problem never changes the send result, and
+ * has no signed-in user, which the table requires, so it is only noted in the console for now. A logging problem never changes the send result, and
  * nothing here puts the recipient or any key into the console.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -44,6 +43,15 @@ type LogClient = Pick<SupabaseClient, 'from'>;
 /** Provider and database errors can quote an address; keep it out of logs and stored rows. */
 function cleanError(message: string): string {
   return message.replace(EMAIL_ADDRESS, '[email]').slice(0, MAX_ERROR_LENGTH);
+}
+
+/** Sender line for a school. Characters that would break the address header are dropped. */
+export function schoolSender(schoolName: string): string {
+  const name = schoolName
+    .replace(/[<>"\r\n,]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return `${name || YOUNG_EAGLES_SCHOOL_NAME} <noreply@edudashpro.org.za>`;
 }
 
 function resendErrorMessage(status: number, bodyText: string): string {

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { sendTransactionalEmail } from '@/lib/email/transactional';
+import { schoolSender, sendTransactionalEmail } from '@/lib/email/transactional';
 import { generateRegistrationConfirmation } from '@/lib/email-templates/registration-confirmation';
 import {
   assertCanManageSchool,
@@ -50,9 +50,11 @@ export async function POST(request: NextRequest) {
 
     const schoolName = orgData?.name || 'Young Eagles Education Centre';
 
-    // Generate email content
+    // The fee and discount come from the saved application (a waived fee is 0, not the full fee).
     const registrationFee = Number(registration.registration_fee_amount ?? 0);
     const discountAmount = Number(registration.discount_amount ?? 0);
+
+    // Generate email content
     const emailContent = generateRegistrationConfirmation({
       parentName: registration.guardian_name,
       parentEmail: registration.guardian_email,
@@ -63,14 +65,15 @@ export async function POST(request: NextRequest) {
       discountApplied: discountAmount > 0,
       originalFee: registrationFee + discountAmount,
       paymentReference: registration.payment_reference,
+      proofReceived: Boolean(registration.proof_of_payment_url || registration.payment_verified),
     });
 
-    // Sent straight through Resend (see lib/email/transactional.ts), recorded against this staff member.
     const sent = await sendTransactionalEmail(
       {
         to: registration.guardian_email,
         subject: emailContent.subject,
         html: emailContent.html,
+        from: schoolSender(schoolName),
         kind: 'registration_confirmation_resend',
         registrationId: registration.id,
         organizationId: registration.organization_id,

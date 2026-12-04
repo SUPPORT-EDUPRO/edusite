@@ -6,15 +6,7 @@ export const PROOF_OF_PAYMENT_TYPES = [
   'image/webp',
   'application/pdf',
 ] as const;
-// Legacy references look like REG-2027-1792665842561-R9BT0 (still valid for older
-// registrations already in the database). New ones are the child's name, e.g.
-// "AMAHLE MOKOENA-2027", with an optional "-2", "-3" ... suffix for a name collision.
-const LEGACY_REGISTRATION_REFERENCE_PATTERN = /^REG-\d{4}-\d{10,}-[A-Z0-9]{5}$/;
-const NAME_REGISTRATION_REFERENCE_PATTERN =
-  /^[A-Z0-9](?:[A-Z0-9 ]{0,58}[A-Z0-9])?-\d{4}(?:-\d{1,2})?$/;
-export const REGISTRATION_REFERENCE_PATTERN = new RegExp(
-  `(?:${LEGACY_REGISTRATION_REFERENCE_PATTERN.source})|(?:${NAME_REGISTRATION_REFERENCE_PATTERN.source})`,
-);
+export const REGISTRATION_REFERENCE_PATTERN = /^REG-\d{4}-\d{10,}-[A-Z0-9]{5}$/;
 
 export interface ProofFileInfo {
   name: string;

@@ -9,10 +9,8 @@ import {
   type RegistrationCampaignView,
   resolveDisplayedRegistrationCampaign,
 } from '@/lib/registration-campaign';
-import {
-  type SubmitYoungEagles2027ClientResult,
-  submitYoungEagles2027ToServer,
-} from '@/lib/submit-young-eagles-2027-client';
+import type { SubmitYoungEagles2027Result } from '@/lib/submit-public-registration';
+import { submitYoungEagles2027ToServer } from '@/lib/submit-young-eagles-2027-client';
 import {
   initialYoungEagles2027RegistrationState,
   validateYoungEagles2027Step,
@@ -55,7 +53,7 @@ export function YoungEagles2027RegistrationPreview({
   const persistEnabled = mode === 'live' && organizationId === YOUNG_EAGLES_ORGANIZATION_ID;
   const [activeStep, setActiveStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
-  const [submission, setSubmission] = useState<SubmitYoungEagles2027ClientResult | null>(null);
+  const [submission, setSubmission] = useState<SubmitYoungEagles2027Result | null>(null);
   const [submitError, setSubmitError] = useState('');
   const [values, setValues] = useState<YoungEagles2027RegistrationState>(
     initialYoungEagles2027RegistrationState,
@@ -144,12 +142,7 @@ export function YoungEagles2027RegistrationPreview({
   }
 
   if (submission) {
-    return (
-      <SubmittedConfirmation
-        confirmationEmailSent={submission.confirmationEmailSent}
-        registration={submission}
-      />
-    );
+    return <SubmittedConfirmation registration={submission} />;
   }
 
   return (

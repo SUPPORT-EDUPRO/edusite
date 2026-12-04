@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { CURRENT_ACADEMIC_YEAR } from '@/lib/academic-year';
 import { createClient } from '@/lib/auth';
-import { sendTransactionalEmail } from '@/lib/email/transactional';
+import { schoolSender, sendTransactionalEmail } from '@/lib/email/transactional';
 import { generateParentWelcomeEmail } from '@/lib/email-templates/parent-welcome';
 import {
   formatStudentId,
@@ -318,6 +318,7 @@ export async function POST(request: NextRequest) {
             to: guardianEmail,
             subject: emailContent.subject,
             html: emailContent.html,
+            from: schoolSender(school?.name || 'Young Eagles Education Centre'),
             kind: 'parent_welcome',
             registrationId,
             organizationId: schoolId,
@@ -325,9 +326,7 @@ export async function POST(request: NextRequest) {
           },
           supabase,
         );
-        if (!sent.ok) {
-          console.error('[approve] Welcome email failed:', sent.status, sent.error);
-        }
+        if (!sent.ok) console.error('[approve] Welcome email failed:', sent.status, sent.error);
       } catch (emailError) {
         console.error('[approve] Welcome email error:', emailError);
       }

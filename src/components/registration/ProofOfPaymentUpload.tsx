@@ -113,7 +113,7 @@ export function ProofOfPaymentUpload({ initialReference = '' }: { initialReferen
           <input
             className={`${inputClass} font-mono`}
             onChange={(event) => setReference(event.target.value)}
-            placeholder="e.g. AMAHLE MOKOENA-2027"
+            placeholder="REG-2027-…"
             required
             value={reference}
           />
