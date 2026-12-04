@@ -330,7 +330,7 @@ Bank: FNB
 Account Number: 62777403181
 Account Name: Young Eagles Home Care Centre
 
-⚠️ IMPORTANT: Use ${shortReference} as your payment reference!
+⚠️ IMPORTANT: Use ${paymentReference || shortReference} as your payment reference!
 This links your payment to your registration.
 
 PAYMENT METHOD FEES:

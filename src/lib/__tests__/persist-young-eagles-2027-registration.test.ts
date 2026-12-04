@@ -73,14 +73,14 @@ describe('persistYoungEagles2027Registration', () => {
     expect(built.row.terms_accepted).toBe(true);
     expect(built.paymentReferenceBase).toBe(`AMAHLE MOKOENA-${CURRENT_ACADEMIC_YEAR}`);
     expect(built.row.payment_reference).toBe(`AMAHLE MOKOENA-${CURRENT_ACADEMIC_YEAR}`);
-    // Must match the live `registration_requests.emergency_contact_relationship` column
-    // (migrations/add_registration_fields.sql) and what the EduDash sync edge function
-    // reads back (supabase/functions/sync-registration-to-edudash/index.ts) — a mismatch
-    // here breaks every submission, not just ones with an emergency contact filled in.
-    expect(built.row).not.toHaveProperty('emergency_contact_relation');
+    // Must match the live `registration_requests.emergency_contact_relation` column
+    // and what the EduDash sync edge function reads back
+    // (supabase/functions/sync-registration-to-edudash/index.ts) — a mismatch here
+    // breaks every submission, not just ones with an emergency contact filled in.
+    expect(built.row).not.toHaveProperty('emergency_contact_relationship');
     expect(built.row.emergency_contact_name).toBe('Thandiwe Mokoena');
     expect(built.row.emergency_contact_phone).toBe('0820001111');
-    expect(built.row.emergency_contact_relationship).toBe('Grandmother');
+    expect(built.row.emergency_contact_relation).toBe('Grandmother');
   });
 
   it('rejects a forged organization id', () => {

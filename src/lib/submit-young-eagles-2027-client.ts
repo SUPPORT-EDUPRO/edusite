@@ -11,8 +11,8 @@ export type SubmitYoungEagles2027ClientResult = SubmitYoungEagles2027Result & {
 
 /**
  * Sends the application to the server, which fixes the tenant and fee itself,
- * then asks for the parent confirmation email. A failed confirmation never loses the saved
- * application, but it is reported (`confirmationEmailSent: false`) so the parent can be told.
+ * and requests the parent confirmation in the same server call. Older servers still require
+ * the separate confirmation endpoint, so their response falls back to that path.
  */
 export async function submitYoungEagles2027ToServer(
   values: YoungEagles2027RegistrationState,
@@ -23,7 +23,7 @@ export async function submitYoungEagles2027ToServer(
     response = await fetchImpl('/api/registrations/submit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ values }),
+      body: JSON.stringify({ values, sendConfirmation: true }),
     });
   } catch {
     throw new Error('We could not reach the server. Check your connection and try again.');
@@ -32,6 +32,7 @@ export async function submitYoungEagles2027ToServer(
   const payload = (await response.json().catch(() => null)) as {
     error?: string;
     registration?: SubmitYoungEagles2027Result;
+    confirmationEmailSent?: boolean;
   } | null;
 
   if (!response.ok || !payload?.registration) {
@@ -39,6 +40,11 @@ export async function submitYoungEagles2027ToServer(
   }
 
   const registration = payload.registration;
+  if (typeof payload.confirmationEmailSent === 'boolean') {
+    return { ...registration, confirmationEmailSent: payload.confirmationEmailSent };
+  }
+
+  // Compatibility with an older server during a rolling deployment.
   let confirmationEmailSent = false;
   try {
     const confirmation = await fetchImpl('/api/registrations/send-confirmation', {

@@ -51,15 +51,17 @@ export async function POST(request: NextRequest) {
     const schoolName = orgData?.name || 'Young Eagles Education Centre';
 
     // Generate email content
+    const registrationFee = Number(registration.registration_fee_amount ?? 0);
+    const discountAmount = Number(registration.discount_amount ?? 0);
     const emailContent = generateRegistrationConfirmation({
       parentName: registration.guardian_name,
       parentEmail: registration.guardian_email,
       studentName: `${registration.student_first_name} ${registration.student_last_name}`,
       schoolName: schoolName,
       registrationId: registration.id,
-      registrationFee: registration.registration_fee_amount || 400,
-      discountApplied: registration.discount_amount && registration.discount_amount > 0,
-      originalFee: 400,
+      registrationFee,
+      discountApplied: discountAmount > 0,
+      originalFee: registrationFee + discountAmount,
       paymentReference: registration.payment_reference,
     });
 

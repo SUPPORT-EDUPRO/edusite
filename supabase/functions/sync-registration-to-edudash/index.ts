@@ -86,7 +86,7 @@ Deno.serve(async (req) => {
         // Emergency
         emergency_contact_name: record.emergency_contact_name,
         emergency_contact_phone: record.emergency_contact_phone,
-        emergency_contact_relationship: record.emergency_contact_relationship,
+        emergency_contact_relation: record.emergency_contact_relation,
         
         // Registration
         preferred_class: record.preferred_class,

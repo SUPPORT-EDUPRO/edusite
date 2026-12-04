@@ -18,7 +18,33 @@ function jsonResponse(body: unknown, status = 200) {
 describe('submitYoungEagles2027ToServer confirmation email', () => {
   const values = {} as never;
 
-  it('waits for the confirmation and reports it as sent', async () => {
+  it('uses the server send result without a second request', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({ registration: REGISTRATION, confirmationEmailSent: true }),
+      );
+    const result = await submitYoungEagles2027ToServer(values, fetchImpl);
+    expect(result.confirmationEmailSent).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual({
+      values,
+      sendConfirmation: true,
+    });
+  });
+
+  it('keeps a saved application when the server reports an email failure', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({ registration: REGISTRATION, confirmationEmailSent: false }),
+      );
+    const result = await submitYoungEagles2027ToServer(values, fetchImpl);
+    expect(result).toEqual({ ...REGISTRATION, confirmationEmailSent: false });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to the second endpoint with an older server', async () => {
     const fetchImpl = jest
       .fn()
       .mockResolvedValueOnce(jsonResponse({ registration: REGISTRATION }))

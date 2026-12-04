@@ -194,6 +194,18 @@ describe('POST /api/registrations/resend-email', () => {
     });
   });
 
+  it('preserves a waived fee and the saved original amount in a resend', async () => {
+    const registration = { ...REGISTRATION_ROW, registration_fee_amount: 0, discount_amount: 400 };
+    (getServiceRoleClient as jest.Mock).mockReturnValue(makeSupabaseStub({ registration }));
+
+    const response = await POST(makeRequest({ registrationId: REGISTRATION_ID }));
+    expect(response.status).toBe(200);
+    const email = (sendTransactionalEmail as jest.Mock).mock.calls[0][0];
+    expect(email.html).toContain('R0.00');
+    expect(email.html).toContain('R400.00');
+    expect(email.html).toContain('FEE WAIVED');
+  });
+
   it('surfaces the Resend error to staff and logs the status when the send fails', async () => {
     (getServiceRoleClient as jest.Mock).mockReturnValue(makeSupabaseStub());
     (sendTransactionalEmail as jest.Mock).mockResolvedValue({

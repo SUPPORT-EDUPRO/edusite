@@ -30,15 +30,39 @@ function makeRequest(body: unknown): NextRequest {
   return { json: async () => body } as unknown as NextRequest;
 }
 
-/** A single-table Supabase client stub: `.from(table)` resolves the one queued row, every time. */
-function makeSupabaseStub(responses: Record<string, unknown>) {
+/**
+ * A single-table Supabase client stub: `.from(table).select()...` resolves the one queued
+ * row, every time. `.update()` on `registration_requests` simulates the claim: it resolves
+ * `claimResult` (defaulting to "claim succeeded") and records every update payload applied.
+ */
+function makeSupabaseStub(
+  responses: Record<string, unknown>,
+  options: { claimResult?: { data: unknown; error: unknown } } = {},
+) {
+  const claimResult = options.claimResult ?? { data: { id: 'claimed' }, error: null };
+  const updates: unknown[] = [];
   return {
+    updates,
     from: jest.fn((table: string) => ({
       select: jest.fn(() => ({
         eq: jest.fn(() => ({
           maybeSingle: jest.fn(async () => ({ data: responses[table] ?? null, error: null })),
         })),
       })),
+      update: jest.fn((payload: unknown) => {
+        updates.push(payload);
+        return {
+          eq: jest.fn(() => ({
+            is: jest.fn(() => ({
+              select: jest.fn(() => ({
+                maybeSingle: jest.fn(async () => claimResult),
+              })),
+            })),
+            // The rollback-on-failure update ends the chain here (no `.is()`/`.select()`).
+            then: (resolve: (value: unknown) => void) => resolve({ data: null, error: null }),
+          })),
+        };
+      }),
     })),
   };
 }
@@ -178,6 +202,96 @@ describe('POST /api/registrations/send-confirmation', () => {
     // A public request has no signed-in user: none may be invented or borrowed.
     expect((sendTransactionalEmail as jest.Mock).mock.calls[0][0]).not.toHaveProperty('userId');
     expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('claims the send before emailing, so a repeat call does not resend', async () => {
+    const stub = makeSupabaseStub({
+      registration_requests: {
+        id: VALID_REGISTRATION_ID,
+        organization_id: 'org-1',
+        guardian_name: 'Jane Parent',
+        guardian_email: 'jane@example.com',
+        student_first_name: 'Sam',
+        student_last_name: 'Parent',
+        registration_fee_amount: 400,
+        discount_amount: 0,
+        payment_reference: 'REF-1',
+        created_at: new Date().toISOString(),
+      },
+      preschools: { name: 'Young Eagles Preschool' },
+    });
+    (getServiceRoleClient as jest.Mock).mockReturnValue(stub);
+
+    await POST(makeRequest({ registrationId: VALID_REGISTRATION_ID, parentEmail: 'jane@example.com' }));
+
+    expect(stub.updates[0]).toEqual({
+      confirmation_email_sent_at: expect.any(String),
+    });
+    expect(sendTransactionalEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports success without resending when the claim finds the send already taken', async () => {
+    (getServiceRoleClient as jest.Mock).mockReturnValue(
+      makeSupabaseStub(
+        {
+          registration_requests: {
+            id: VALID_REGISTRATION_ID,
+            organization_id: 'org-1',
+            guardian_name: 'Jane Parent',
+            guardian_email: 'jane@example.com',
+            student_first_name: 'Sam',
+            student_last_name: 'Parent',
+            registration_fee_amount: 400,
+            discount_amount: 0,
+            payment_reference: 'REF-1',
+            created_at: new Date().toISOString(),
+          },
+        },
+        { claimResult: { data: null, error: null } },
+      ),
+    );
+
+    const response = await POST(
+      makeRequest({ registrationId: VALID_REGISTRATION_ID, parentEmail: 'jane@example.com' }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      success: true,
+      message: 'Confirmation email already sent',
+    });
+    expect(sendTransactionalEmail).not.toHaveBeenCalled();
+  });
+
+  it('releases the claim when the send fails, so a later retry is not blocked forever', async () => {
+    const stub = makeSupabaseStub({
+      registration_requests: {
+        id: VALID_REGISTRATION_ID,
+        organization_id: 'org-1',
+        guardian_name: 'Jane Parent',
+        guardian_email: 'jane@example.com',
+        student_first_name: 'Sam',
+        student_last_name: 'Parent',
+        registration_fee_amount: 400,
+        discount_amount: 0,
+        payment_reference: 'REF-1',
+        created_at: new Date().toISOString(),
+      },
+      preschools: { name: 'Young Eagles Preschool' },
+    });
+    (getServiceRoleClient as jest.Mock).mockReturnValue(stub);
+    (sendTransactionalEmail as jest.Mock).mockResolvedValue({
+      ok: false,
+      status: 422,
+      error: 'Domain not verified',
+    });
+
+    const response = await POST(
+      makeRequest({ registrationId: VALID_REGISTRATION_ID, parentEmail: 'jane@example.com' }),
+    );
+
+    expect(response.status).toBe(500);
+    expect(stub.updates[1]).toEqual({ confirmation_email_sent_at: null });
   });
 
   it('logs the Resend error (not just the status) when the send fails', async () => {

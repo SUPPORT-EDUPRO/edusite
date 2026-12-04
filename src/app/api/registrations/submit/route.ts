@@ -1,13 +1,18 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
+import { sendTransactionalEmail } from '@/lib/email/transactional';
+import { generateRegistrationConfirmation } from '@/lib/email-templates/registration-confirmation';
 import { dispatchStaffNotification } from '@/lib/notifications/dispatch';
 import {
   RegistrationInputError,
   submitYoungEagles2027Application,
 } from '@/lib/submit-public-registration';
 import { getServiceRoleClient } from '@/lib/supabase';
-import { YOUNG_EAGLES_ORGANIZATION_ID } from '@/lib/young-eagles-registration';
+import {
+  YOUNG_EAGLES_ORGANIZATION_ID,
+  YOUNG_EAGLES_SCHOOL_NAME,
+} from '@/lib/young-eagles-registration';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,23 +51,66 @@ export async function POST(request: NextRequest) {
 
   try {
     // The tenant, fee and campaign are decided on the server; only `values` is read from the body.
-    const values = (body as { values?: unknown } | null)?.values;
+    const submitted = body as { values?: unknown; sendConfirmation?: unknown } | null;
+    const values = submitted?.values;
     const supabase = getServiceRoleClient();
     const registration = await submitYoungEagles2027Application(supabase, values);
 
-    // Staff notification is best effort: a delivery problem must never lose a saved application.
-    const notification = await dispatchStaffNotification({
-      event_type: 'child_registration_submitted',
-      preschool_id: YOUNG_EAGLES_ORGANIZATION_ID,
-      registration_id: registration.id,
-      child_name: registration.childName,
-      parent_name: registration.guardianName,
-      send_immediately: true,
-    });
-    if (!notification.ok) {
-      console.error('[Registration notification]', notification.error);
+    // New clients request the email here so a lost browser connection cannot skip the send.
+    // Older clients still use /send-confirmation after this response; avoid sending twice.
+    let confirmationEmailSent: boolean | undefined;
+    if (submitted?.sendConfirmation === true) {
+      try {
+        const fee = registration.registrationFeeAmount;
+        const discount = registration.discountAmount;
+        const { subject, html } = generateRegistrationConfirmation({
+          parentName: registration.guardianName,
+          parentEmail: registration.guardianEmail,
+          studentName: registration.childName,
+          schoolName: YOUNG_EAGLES_SCHOOL_NAME,
+          registrationId: registration.id,
+          registrationFee: fee,
+          discountApplied: discount > 0,
+          originalFee: fee + discount,
+          paymentReference: registration.paymentReference,
+        });
+        const sent = await sendTransactionalEmail(
+          {
+            to: registration.guardianEmail,
+            subject,
+            html,
+            kind: 'registration_confirmation',
+            registrationId: registration.id,
+            organizationId: YOUNG_EAGLES_ORGANIZATION_ID,
+          },
+          supabase,
+        );
+        confirmationEmailSent = sent.ok;
+        if (!sent.ok) console.error('[Registration confirmation]', sent.status, sent.error);
+      } catch (error) {
+        confirmationEmailSent = false;
+        console.error('[Registration confirmation] unexpected send failure', error);
+      }
     }
-    return NextResponse.json({ success: true, registration }, { status: 200 });
+
+    // Staff notification is best effort: a delivery problem must never lose a saved application.
+    try {
+      const notification = await dispatchStaffNotification({
+        event_type: 'child_registration_submitted',
+        preschool_id: YOUNG_EAGLES_ORGANIZATION_ID,
+        registration_id: registration.id,
+        child_name: registration.childName,
+        parent_name: registration.guardianName,
+        send_immediately: true,
+      });
+      if (!notification.ok) console.error('[Registration notification]', notification.error);
+    } catch (error) {
+      console.error('[Registration notification] unexpected dispatch failure', error);
+    }
+    return NextResponse.json(
+      { success: true, registration, confirmationEmailSent },
+      { status: 200 },
+    );
   } catch (error) {
     if (error instanceof RegistrationInputError) {
       return NextResponse.json({ error: error.message }, { status: 400 });
