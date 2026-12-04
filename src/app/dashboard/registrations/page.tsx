@@ -119,7 +119,7 @@ export default async function RegistrationsPage({
     .eq('organization_id', tenantId);
 
   const stats = {
-    total: allRegistrations.data?.length || 0,
+    total: allRegistrations.data?.filter(r => r.status !== 'rejected').length || 0,
     pending: allRegistrations.data?.filter(r => r.status === 'pending').length || 0,
     approved: allRegistrations.data?.filter(r => r.status === 'approved').length || 0,
     rejected: allRegistrations.data?.filter(r => r.status === 'rejected').length || 0,

@@ -136,7 +136,7 @@ export default function RegistrationsPage() {
     pending: registrations.filter(r => r.status === 'pending').length,
     approved: registrations.filter(r => r.status === 'approved').length,
     rejected: registrations.filter(r => r.status === 'rejected').length,
-    total: registrations.length,
+    total: registrations.filter(r => r.status !== 'rejected').length,
   };
 
   return (

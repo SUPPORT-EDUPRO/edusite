@@ -160,7 +160,7 @@ export function RegistrationDashboard({ organizationId }: RegistrationDashboardP
   });
 
   const statusCounts = {
-    all: requests.length,
+    all: requests.filter(r => r.status !== 'rejected').length,
     pending: requests.filter(r => r.status === 'pending').length,
     approved: requests.filter(r => r.status === 'approved').length,
     rejected: requests.filter(r => r.status === 'rejected').length,
