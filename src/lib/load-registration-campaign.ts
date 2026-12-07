@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
   evaluateRegistrationCampaignCode,
+  MARKETING_CAMPAIGN_COUNTER_COLUMNS,
   MARKETING_CAMPAIGN_PUBLIC_COLUMNS,
   type MarketingCampaignRow,
   type RegistrationCampaignView,
@@ -20,7 +21,7 @@ async function loadOrganizationCampaigns(
 
   const { data, error } = await client
     .from('marketing_campaigns')
-    .select(MARKETING_CAMPAIGN_PUBLIC_COLUMNS)
+    .select(`${MARKETING_CAMPAIGN_PUBLIC_COLUMNS}, ${MARKETING_CAMPAIGN_COUNTER_COLUMNS}`)
     .eq('organization_id', organizationId)
     .eq('active', true);
 

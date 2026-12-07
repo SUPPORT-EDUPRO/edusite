@@ -264,7 +264,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 3. Mark approved. Only a still-pending row is updated, so a double click cannot redeem twice.
-    const { data: approvedRows, error: updateError } = await supabase
+    const { error: updateError } = await supabase
       .from('registration_requests')
       .update({
         status: 'approved',
@@ -288,12 +288,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (approvedRows?.length && registration.campaign_applied) {
-      const { error: redeemError } = await supabase.rpc('increment_campaign_redemptions', {
-        campaign_id: registration.campaign_applied,
-      });
-      if (redeemError) console.error('[approve] Campaign redemption warning:', redeemError.message);
-    }
+    // Campaign counters (current/confirmed/reserved_redemptions) are owned by
+    // DashPro and synced in; this app must not write them on approval.
 
     // 4. Welcome email with the temporary password, only for a brand-new account.
     if (tempPassword && !registration.synced_from_edusite) {

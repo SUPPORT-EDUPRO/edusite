@@ -13,6 +13,8 @@ const campaign = {
   discount_type: 'percentage',
   discount_value: 50,
   current_redemptions: 0,
+  confirmed_redemptions: 0,
+  reserved_redemptions: 0,
   max_redemptions: 30,
   pop_reservation_enabled: true,
   active: true,
@@ -140,7 +142,7 @@ describe('Young Eagles early-bird allocation', () => {
     });
   });
 
-  it('does not reserve pending POP spots when the campaign switch is disabled', () => {
+  it('uses the synced reservation count even if the configuration flag is stale', () => {
     expect(
       summarizeCampaignCounterAllocation({
         ...campaign,
@@ -148,7 +150,7 @@ describe('Young Eagles early-bird allocation', () => {
         reserved_redemptions: 3,
         pop_reservation_enabled: false,
       }),
-    ).toEqual({ capacity: 30, confirmed: 4, reserved: 0, remaining: 26 });
+    ).toEqual({ capacity: 30, confirmed: 4, reserved: 3, remaining: 23 });
     expect(
       summarizeCampaignAllocation(
         [{ status: 'pending', proof_of_payment_url: 'proofs/one.pdf' }],
@@ -158,13 +160,16 @@ describe('Young Eagles early-bird allocation', () => {
     ).toEqual({ capacity: 30, confirmed: 0, reserved: 0, remaining: 30 });
   });
 
-  it('loads the public contract and active banner count from registration rows', async () => {
-    const client = fakeClient([
-      { status: 'approved', proof_of_payment_url: null, payment_verified: false },
-      { status: 'approved', proof_of_payment_url: null, payment_verified: false },
-      { status: 'pending', proof_of_payment_url: 'proofs/one.pdf', payment_verified: false },
-      { status: 'pending', proof_of_payment_url: null, payment_verified: false },
-    ]);
+  it('loads the public contract and active banner count from synced counters', async () => {
+    const client = fakeClient(
+      [
+        { status: 'approved', proof_of_payment_url: null, payment_verified: false },
+        { status: 'approved', proof_of_payment_url: null, payment_verified: false },
+        { status: 'pending', proof_of_payment_url: 'proofs/one.pdf', payment_verified: false },
+        { status: 'pending', proof_of_payment_url: null, payment_verified: false },
+      ],
+      { ...campaign, confirmed_redemptions: 2, reserved_redemptions: 1 },
+    );
 
     await expect(
       loadYoungEaglesEarlybirdOffer(client as never, new Date('2026-12-05T10:00:00Z')),
@@ -180,7 +185,7 @@ describe('Young Eagles early-bird allocation', () => {
     ).resolves.toMatchObject({ code: 'EARLYBIRD', remaining: 27, maxRedemptions: 30 });
   });
 
-  it('falls back to registration rows when the optional counter columns are unavailable', async () => {
+  it('fails visibly when the synced counter columns are unavailable', async () => {
     const registrations = [
       { status: 'approved', proof_of_payment_url: null, payment_verified: false },
       { status: 'pending', proof_of_payment_url: 'proofs/one.pdf', payment_verified: false },
@@ -194,17 +199,13 @@ describe('Young Eagles early-bird allocation', () => {
 
     await expect(
       loadYoungEaglesEarlybirdOffer(client as never, new Date('2026-12-05T10:00:00Z')),
-    ).resolves.toMatchObject({
-      allocation: { capacity: 30, confirmed: 1, reserved: 1, remaining: 28 },
-      available: true,
-    });
+    ).rejects.toThrow('The current early-bird allocation could not be loaded.');
   });
 
   it('does not hold a spot for an application awaiting proof of payment', async () => {
     const client = fakeClient(
       [{ status: 'pending', proof_of_payment_url: null, payment_verified: false }],
       { ...campaign, current_redemptions: 4 },
-      { data: null, error: { code: '42703', message: 'column does not exist' } },
     );
 
     await expect(
@@ -218,7 +219,7 @@ describe('Young Eagles early-bird allocation', () => {
     const registrations = Array.from({ length: 30 }, () => ({ status: 'approved' }));
     await expect(
       loadActiveYoungEaglesEarlybirdCampaign(
-        fakeClient(registrations) as never,
+        fakeClient(registrations, { ...campaign, confirmed_redemptions: 30 }) as never,
         new Date('2026-12-05T10:00:00Z'),
       ),
     ).resolves.toBeNull();
@@ -236,6 +237,24 @@ describe('Young Eagles early-bird allocation', () => {
     ).resolves.toMatchObject({
       allocation: { capacity: 30, confirmed: 0, reserved: 0, remaining: 30 },
       available: true,
+    });
+  });
+
+  it('uses both synced counters even when local rows and configuration disagree', async () => {
+    const client = fakeClient(
+      Array.from({ length: 9 }, () => ({ status: 'approved' })),
+      {
+        ...campaign,
+        confirmed_redemptions: 4,
+        reserved_redemptions: 3,
+        pop_reservation_enabled: false,
+      },
+    );
+
+    await expect(
+      loadYoungEaglesEarlybirdOffer(client as never, new Date('2026-12-05T10:00:00Z')),
+    ).resolves.toMatchObject({
+      allocation: { capacity: 30, confirmed: 4, reserved: 3, remaining: 23 },
     });
   });
 });

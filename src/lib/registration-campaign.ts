@@ -67,6 +67,13 @@ function parseCampaignBoundary(value: string, boundary: 'start' | 'end'): Date {
 
 export function remainingCampaignRedemptions(campaign: MarketingCampaignRow): number | null {
   if (campaign.max_redemptions == null) return null;
+  // DashPro owns both counters for every synced campaign. Treat the synced
+  // reservation count as authoritative even if configuration arrives later.
+  if (campaign.confirmed_redemptions != null) {
+    const confirmed = Math.max(0, campaign.confirmed_redemptions);
+    const reserved = Math.max(0, campaign.reserved_redemptions ?? 0);
+    return Math.max(0, campaign.max_redemptions - confirmed - reserved);
+  }
   return Math.max(0, campaign.max_redemptions - (campaign.current_redemptions ?? 0));
 }
 

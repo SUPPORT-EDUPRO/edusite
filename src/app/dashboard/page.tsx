@@ -3,6 +3,7 @@ import Link from 'next/link';
 
 import { CURRENT_ACADEMIC_YEAR } from '@/lib/academic-year';
 import { createClient } from '@/lib/auth';
+import { summarizeDashboardCampaignCounters } from '@/lib/dashboard-campaign-counters';
 import { resolveRegistrationSchoolId } from '@/lib/registration-staff-policy';
 import { getServiceRoleClient } from '@/lib/supabase';
 
@@ -62,6 +63,21 @@ export default async function TenantDashboard() {
   const approvedCount = registrations?.filter((r) => r.status === 'approved').length || 0;
   const totalCount = registrations?.length || 0;
 
+  // DashPro owns these counters and syncs them into EduSitePro. Keep the tile
+  // tenant-scoped and never reconstruct the counts from local registrations.
+  const { data: earlybirdCampaign } = await supabase
+    .from('marketing_campaigns')
+    .select('id, max_redemptions, confirmed_redemptions, reserved_redemptions')
+    .eq('organization_id', registrationSchoolId)
+    .eq('active', true)
+    .ilike('promo_code', 'EARLYBIRD')
+    .order('updated_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const earlybirdCounters = earlybirdCampaign
+    ? summarizeDashboardCampaignCounters(earlybirdCampaign)
+    : null;
+
   // Get pages count
   const { count: pagesCount } = await supabase
     .from('pages')
@@ -101,6 +117,21 @@ export default async function TenantDashboard() {
       href: '/dashboard/pages',
       color: 'bg-purple-50 text-purple-700',
     },
+    ...(earlybirdCounters
+      ? [
+          {
+            label: 'EARLYBIRD Spots Left',
+            value:
+              earlybirdCounters.remaining == null
+                ? 'Unlimited'
+                : String(earlybirdCounters.remaining),
+            change: `${earlybirdCounters.confirmed} confirmed · ${earlybirdCounters.reserved} reserved`,
+            icon: '🎟️',
+            href: '/dashboard/campaigns',
+            color: 'bg-amber-50 text-amber-700',
+          },
+        ]
+      : []),
   ];
 
   const quickActions = [
@@ -148,7 +179,11 @@ export default async function TenantDashboard() {
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
+      <div
+        className={`grid grid-cols-2 gap-4 sm:gap-6 ${
+          earlybirdCounters ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
+        }`}
+      >
         {stats.map((stat) => (
           <Link
             key={stat.label}

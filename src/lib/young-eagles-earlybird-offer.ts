@@ -83,12 +83,10 @@ export function summarizeCampaignCounterAllocation(
 ): YoungEaglesEarlybirdOffer['allocation'] | null {
   const capacity = nonNegativeCounter(campaign.max_redemptions);
   const confirmed = nonNegativeCounter(campaign.confirmed_redemptions);
-  const reservationEnabled = campaign.pop_reservation_enabled === true;
-  const reserved = reservationEnabled ? nonNegativeCounter(campaign.reserved_redemptions) : 0;
+  const reserved = nonNegativeCounter(campaign.reserved_redemptions);
 
-  // The linked database maintains these two counters across every registration
-  // source. If either required counter is absent on an opted-in campaign, the
-  // caller falls back to the registration_requests-only calculation.
+  // DashPro maintains these counters across every registration source. Missing
+  // values make the offer unavailable rather than showing a guessed count.
   if (confirmed == null || reserved == null) return null;
 
   return {
@@ -158,41 +156,23 @@ async function loadYoungEaglesEarlybirdOfferRecord(
   let typedCampaign = campaign as MarketingCampaignRow;
   if (!isCampaignInDateWindow(typedCampaign, now)) return null;
 
-  // Counter columns are being introduced independently in the linked databases.
-  // Query them separately so an older EduSitePro schema can still serve the offer
-  // from its tenant-scoped registration rows instead of failing the whole page.
+  // DashPro owns this allocation. A missing counter read must fail visibly;
+  // local registrations cannot reconstruct redemptions from other sources.
   const { data: counterRow, error: counterError } = await client
     .from('marketing_campaigns')
     .select(MARKETING_CAMPAIGN_COUNTER_COLUMNS)
     .eq('id', typedCampaign.id)
     .maybeSingle();
-  if (!counterError && counterRow) {
-    typedCampaign = { ...typedCampaign, ...(counterRow as Partial<MarketingCampaignRow>) };
-  }
-
-  const counterAllocation = summarizeCampaignCounterAllocation(typedCampaign);
-  if (typedCampaign.pop_reservation_enabled === true && counterAllocation) {
-    const offer = toOffer(typedCampaign, counterAllocation);
-    return offer ? { campaign: typedCampaign, offer } : null;
-  }
-
-  const { data: registrations, error: registrationsError } = await client
-    .from('registration_requests')
-    .select('status, proof_of_payment_url, payment_verified')
-    .eq('organization_id', YOUNG_EAGLES_ORGANIZATION_ID)
-    .eq('campaign_applied', typedCampaign.id)
-    .in('status', ['pending', 'approved']);
-
-  if (registrationsError) {
+  if (counterError || !counterRow) {
     throw new Error('The current early-bird allocation could not be loaded.');
   }
+  typedCampaign = { ...typedCampaign, ...(counterRow as Partial<MarketingCampaignRow>) };
 
-  const allocation = summarizeCampaignAllocation(
-    (registrations ?? []) as CampaignAllocationRow[],
-    typedCampaign.max_redemptions ?? null,
-    typedCampaign.pop_reservation_enabled !== false,
-  );
-  const offer = toOffer(typedCampaign, allocation);
+  const counterAllocation = summarizeCampaignCounterAllocation(typedCampaign);
+  if (!counterAllocation) {
+    throw new Error('The current early-bird allocation could not be loaded.');
+  }
+  const offer = toOffer(typedCampaign, counterAllocation);
   return offer ? { campaign: typedCampaign, offer } : null;
 }
 

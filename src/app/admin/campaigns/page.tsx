@@ -4,6 +4,7 @@ import {Edit2, Plus, Save, Ticket, Trash2, X } from 'lucide-react';
 import { useEffect,useState } from 'react';
 
 import AdminLayout from '@/components/admin/AdminLayout';
+import { summarizeDashboardCampaignCounters } from '@/lib/dashboard-campaign-counters';
 import { getServiceRoleClient } from '@/lib/supabase';
 
 interface Campaign {
@@ -18,6 +19,9 @@ interface Campaign {
   discount_value: number | null;
   max_redemptions: number | null;
   current_redemptions: number;
+  confirmed_redemptions: number;
+  reserved_redemptions: number;
+  pop_reservation_enabled: boolean;
   start_date: string;
   end_date: string;
   active: boolean;
@@ -110,7 +114,6 @@ export default function CampaignsPage() {
             ? newCampaign.discount_value
             : null,
           max_redemptions: newCampaign.max_redemptions,
-          current_redemptions: 0,
           start_date: newCampaign.start_date,
           end_date: newCampaign.end_date,
           active: newCampaign.active,
@@ -140,12 +143,7 @@ export default function CampaignsPage() {
     }
   };
 
-  const handleUpdateSlots = async (campaignId: string, maxRedemptions: number, currentRedemptions: number) => {
-    if (currentRedemptions > maxRedemptions) {
-      alert('⚠️ Current redemptions cannot exceed maximum redemptions!');
-      return;
-    }
-
+  const handleUpdateSlots = async (campaignId: string, maxRedemptions: number) => {
     try {
       const supabase = getServiceRoleClient();
 
@@ -153,7 +151,6 @@ export default function CampaignsPage() {
         .from('marketing_campaigns')
         .update({
           max_redemptions: maxRedemptions,
-          current_redemptions: currentRedemptions,
         })
         .eq('id', campaignId);
 
@@ -227,13 +224,18 @@ export default function CampaignsPage() {
   };
 
   const getRemainingSlots = (campaign: Campaign) => {
-    if (campaign.max_redemptions === null) return null;
-    return Math.max(0, campaign.max_redemptions - campaign.current_redemptions);
+    return summarizeDashboardCampaignCounters(campaign).remaining;
   };
 
   const getUsagePercentage = (campaign: Campaign) => {
     if (!campaign.max_redemptions || campaign.max_redemptions <= 0) return 0;
-    return (campaign.current_redemptions / campaign.max_redemptions) * 100;
+    const counters = summarizeDashboardCampaignCounters(campaign);
+    return ((counters.confirmed + counters.reserved) / campaign.max_redemptions) * 100;
+  };
+
+  const getUsedCount = (campaign: Campaign) => {
+    const counters = summarizeDashboardCampaignCounters(campaign);
+    return counters.confirmed + counters.reserved;
   };
 
   if (loading) {
@@ -509,7 +511,7 @@ export default function CampaignsPage() {
                   <div className="mb-2 flex items-center justify-between text-sm">
                     <span className="text-gray-600 dark:text-gray-400">Redemptions</span>
                     <span className="font-semibold text-gray-900 dark:text-white">
-                      {campaign.current_redemptions} / {campaign.max_redemptions ?? '∞'}
+                      {getUsedCount(campaign)} / {campaign.max_redemptions ?? '∞'}
                     </span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
@@ -550,21 +552,20 @@ export default function CampaignsPage() {
                       </div>
                       <div>
                         <label className="mb-1 block text-xs text-blue-800 dark:text-blue-300">
-                          Current Used
+                          Current Used (managed by DashPro)
                         </label>
                         <input
                           type="number"
-                          min="0"
-                          max={editing.max_redemptions}
-                          value={editing.current_redemptions}
-                          onChange={(e) => setEditing({ ...editing, current_redemptions: parseInt(e.target.value) || 0 })}
-                          className="w-full rounded border border-blue-300 px-2 py-1 text-sm dark:border-blue-700 dark:bg-blue-900/40 dark:text-white"
+                          value={getUsedCount(campaign)}
+                          readOnly
+                          disabled
+                          className="w-full rounded border border-blue-300 px-2 py-1 text-sm opacity-70 dark:border-blue-700 dark:bg-blue-900/40 dark:text-white"
                         />
                       </div>
                     </div>
                     <div className="mt-3 flex gap-2">
                       <button
-                        onClick={() => handleUpdateSlots(campaign.id, editing.max_redemptions, editing.current_redemptions)}
+                        onClick={() => handleUpdateSlots(campaign.id, editing.max_redemptions)}
                         className="flex items-center gap-1 rounded bg-blue-600 px-3 py-1 text-xs text-white hover:bg-blue-700"
                       >
                         <Save className="h-3 w-3" />

@@ -4,6 +4,7 @@ import {
   buildRegistrationCampaignPersistFields,
   evaluateRegistrationCampaignCode,
   type MarketingCampaignRow,
+  remainingCampaignRedemptions,
   resolveDisplayedRegistrationCampaign,
   selectActiveRegistrationCampaign,
   selectSiblingRegistrationCampaign,
@@ -197,9 +198,9 @@ describe('sibling registration campaign', () => {
   });
 
   it('does not auto-apply sibling over early bird', () => {
-    expect(selectActiveRegistrationCampaign([campaign(), sibling], YOUNG_EAGLES_ORG, NOW)?.code).toBe(
-      'EAGLES50',
-    );
+    expect(
+      selectActiveRegistrationCampaign([campaign(), sibling], YOUNG_EAGLES_ORG, NOW)?.code,
+    ).toBe('EAGLES50');
   });
 
   it('selects the sibling waiver only when asked for the sibling campaign', () => {
@@ -221,9 +222,7 @@ describe('sibling registration campaign', () => {
   });
 
   it('ignores expired or other-tenant sibling campaigns', () => {
-    expect(
-      selectSiblingRegistrationCampaign([sibling], OTHER_ORG, NOW),
-    ).toBeNull();
+    expect(selectSiblingRegistrationCampaign([sibling], OTHER_ORG, NOW)).toBeNull();
     expect(
       selectSiblingRegistrationCampaign(
         [campaign({ ...sibling, end_date: '2026-09-01' })],
@@ -234,8 +233,16 @@ describe('sibling registration campaign', () => {
   });
 
   it('uses the sibling campaign on the form when the sibling checkbox is checked', () => {
-    const earlyBird = selectActiveRegistrationCampaign([campaign(), sibling], YOUNG_EAGLES_ORG, NOW);
-    const siblingView = selectSiblingRegistrationCampaign([campaign(), sibling], YOUNG_EAGLES_ORG, NOW);
+    const earlyBird = selectActiveRegistrationCampaign(
+      [campaign(), sibling],
+      YOUNG_EAGLES_ORG,
+      NOW,
+    );
+    const siblingView = selectSiblingRegistrationCampaign(
+      [campaign(), sibling],
+      YOUNG_EAGLES_ORG,
+      NOW,
+    );
 
     expect(
       resolveDisplayedRegistrationCampaign({
@@ -253,5 +260,45 @@ describe('sibling registration campaign', () => {
         autoCampaign: earlyBird,
       })?.code,
     ).toBe('EAGLES50');
+  });
+});
+
+describe('remainingCampaignRedemptions with DashPro counters', () => {
+  it('uses max - confirmed - reserved when POP reservation is enabled', () => {
+    expect(
+      remainingCampaignRedemptions(
+        campaign({
+          max_redemptions: 30,
+          current_redemptions: 0,
+          confirmed_redemptions: 4,
+          reserved_redemptions: 0,
+          pop_reservation_enabled: true,
+        }),
+      ),
+    ).toBe(26);
+    expect(
+      remainingCampaignRedemptions(
+        campaign({
+          max_redemptions: 30,
+          confirmed_redemptions: 4,
+          reserved_redemptions: 3,
+          pop_reservation_enabled: true,
+        }),
+      ),
+    ).toBe(23);
+  });
+
+  it('uses both synced counters even when configuration arrives stale', () => {
+    expect(
+      remainingCampaignRedemptions(
+        campaign({
+          max_redemptions: 30,
+          current_redemptions: 5,
+          confirmed_redemptions: 4,
+          reserved_redemptions: 3,
+          pop_reservation_enabled: false,
+        }),
+      ),
+    ).toBe(23);
   });
 });
