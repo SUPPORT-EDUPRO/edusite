@@ -4,7 +4,12 @@ import {
   submitYoungEagles2027Application,
   validateChildDateOfBirth,
 } from '@/lib/submit-public-registration';
+import { loadActiveYoungEaglesEarlybirdCampaign } from '@/lib/young-eagles-earlybird-offer';
 import { YOUNG_EAGLES_ORGANIZATION_ID } from '@/lib/young-eagles-registration';
+
+jest.mock('@/lib/young-eagles-earlybird-offer', () => ({
+  loadActiveYoungEaglesEarlybirdCampaign: jest.fn(),
+}));
 
 const validValues = {
   guardianLegalName: ' Naledi Mokoena ',
@@ -93,12 +98,21 @@ describe('validateChildDateOfBirth', () => {
 });
 
 describe('submitYoungEagles2027Application', () => {
+  beforeEach(() => {
+    (loadActiveYoungEaglesEarlybirdCampaign as jest.Mock).mockResolvedValue(null);
+  });
+
   it('always inserts for Young Eagles with a server-decided pending row', async () => {
     const { client, inserted } = fakeClient();
     const result = await submitYoungEagles2027Application(client as never, validValues);
 
     expect(result.id).toBe('reg-1');
     expect(result.guardianEmail).toBe('naledi@example.com');
+    expect(result).toMatchObject({
+      organizationId: YOUNG_EAGLES_ORGANIZATION_ID,
+      campaignId: null,
+      academicYear: '2027',
+    });
     expect(inserted[0]).toMatchObject({
       organization_id: YOUNG_EAGLES_ORGANIZATION_ID,
       status: 'pending',
@@ -123,7 +137,8 @@ describe('submitYoungEagles2027Application', () => {
         },
       ],
     });
-    await submitYoungEagles2027Application(client as never, validValues);
+    const result = await submitYoungEagles2027Application(client as never, validValues);
+    expect(result.campaignId).toBe('campaign-sibling');
     expect(inserted[0]).toMatchObject({
       campaign_applied: 'campaign-sibling',
       discount_amount: 400,

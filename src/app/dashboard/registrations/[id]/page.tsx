@@ -116,7 +116,7 @@ export default async function RegistrationDetailPage({
                 <div>
                   <p className="text-sm text-stone-500">Date of Birth</p>
                   <p className="font-medium text-stone-900">
-                    {new Date(registration.student_dob).toLocaleDateString()}
+                    {new Date(registration.student_dob).toLocaleDateString('en-ZA')}
                   </p>
                 </div>
               )}
@@ -184,7 +184,7 @@ export default async function RegistrationDetailPage({
                 <div>
                   <p className="text-sm text-stone-500">Discount</p>
                   <p className="font-medium text-green-600">
-                    {registration.discount_amount}% off
+                    R{registration.discount_amount} off
                     {registration.coupon_code && ` (${registration.coupon_code})`}
                   </p>
                 </div>
@@ -192,7 +192,7 @@ export default async function RegistrationDetailPage({
               <div>
                 <p className="text-sm text-stone-500">Submitted</p>
                 <p className="font-medium text-stone-900">
-                  {new Date(registration.created_at).toLocaleString()}
+                  {new Date(registration.created_at).toLocaleString('en-ZA')}
                 </p>
               </div>
               {registration.preferred_class && (
@@ -205,7 +205,7 @@ export default async function RegistrationDetailPage({
                 <div>
                   <p className="text-sm text-stone-500">Preferred Start Date</p>
                   <p className="font-medium text-stone-900">
-                    {new Date(registration.preferred_start_date).toLocaleDateString()}
+                    {new Date(registration.preferred_start_date).toLocaleDateString('en-ZA')}
                   </p>
                 </div>
               )}
@@ -263,7 +263,7 @@ export default async function RegistrationDetailPage({
                     <div>
                       <p className="text-sm text-stone-500">Payment Uploaded</p>
                       <p className="font-medium text-stone-900">
-                        {new Date(registration.payment_date).toLocaleString()}
+                        {new Date(registration.payment_date).toLocaleString('en-ZA')}
                       </p>
                     </div>
                   )}

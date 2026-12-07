@@ -1,14 +1,13 @@
 import { YoungEagles2027RegistrationPreview } from '@/components/registration/YoungEagles2027RegistrationPreview';
-import {
-  loadActiveRegistrationCampaign,
-  loadSiblingRegistrationCampaign,
-} from '@/lib/load-registration-campaign';
-import { supabase } from '@/lib/supabase';
+import { loadSiblingRegistrationCampaign } from '@/lib/load-registration-campaign';
+import { getServiceRoleClient } from '@/lib/supabase';
+import { loadActiveYoungEaglesEarlybirdCampaign } from '@/lib/young-eagles-earlybird-offer';
 import { YOUNG_EAGLES_ORGANIZATION_ID } from '@/lib/young-eagles-registration';
 
 export async function YoungEaglesLiveRegistrationForm() {
+  const supabase = getServiceRoleClient();
   const [activeCampaign, siblingCampaign] = await Promise.all([
-    loadActiveRegistrationCampaign(supabase, YOUNG_EAGLES_ORGANIZATION_ID),
+    loadActiveYoungEaglesEarlybirdCampaign(supabase),
     loadSiblingRegistrationCampaign(supabase, YOUNG_EAGLES_ORGANIZATION_ID),
   ]);
 

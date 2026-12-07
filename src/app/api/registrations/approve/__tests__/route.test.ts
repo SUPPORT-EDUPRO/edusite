@@ -38,6 +38,7 @@ jest.mock('@/lib/auth', () => ({
 }));
 
 jest.mock('@/lib/email/transactional', () => ({
+  schoolSender: jest.fn((schoolName: string) => `${schoolName} <noreply@example.com>`),
   sendTransactionalEmail: jest.fn(),
 }));
 

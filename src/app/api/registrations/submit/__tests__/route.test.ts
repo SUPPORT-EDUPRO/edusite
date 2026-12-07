@@ -31,6 +31,9 @@ import { submitYoungEagles2027Application } from '@/lib/submit-public-registrati
 
 const REGISTRATION = {
   id: 'reg-1',
+  organizationId: 'ba79097c-1b93-4b48-bcbe-df73878ab4d1',
+  campaignId: null,
+  academicYear: '2027',
   paymentReference: 'REG-2027-1',
   registrationFeeAmount: 400,
   discountAmount: 0,

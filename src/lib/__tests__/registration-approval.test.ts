@@ -10,7 +10,10 @@ import {
   requiresVerifiedPayment,
   resolveEnrollmentDate,
 } from '@/lib/registration-approval';
-import { canManageSchoolRegistrations } from '@/lib/registration-staff-policy';
+import {
+  canManageSchoolRegistrations,
+  resolveRegistrationSchoolId,
+} from '@/lib/registration-staff-policy';
 
 const SCHOOL = 'ba79097c-1b93-4b48-bcbe-df73878ab4d1';
 const OTHER = '11111111-1111-1111-1111-111111111111';
@@ -62,6 +65,16 @@ describe('generateSecurePassword and enrollment date', () => {
 });
 
 describe('canManageSchoolRegistrations', () => {
+  it('uses the preschool scope before the legacy organization scope', () => {
+    expect(
+      resolveRegistrationSchoolId({ preschool_id: SCHOOL, organization_id: OTHER }),
+    ).toBe(SCHOOL);
+    expect(
+      resolveRegistrationSchoolId({ preschool_id: null, organization_id: OTHER }),
+    ).toBe(OTHER);
+    expect(resolveRegistrationSchoolId(null)).toBeNull();
+  });
+
   it('lets a principal manage only their own school', () => {
     const principal = { role: 'principal', preschool_id: SCHOOL, organization_id: SCHOOL };
     expect(canManageSchoolRegistrations(principal, SCHOOL)).toBe(true);

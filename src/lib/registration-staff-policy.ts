@@ -16,6 +16,13 @@ export function isSuperAdminRole(role: string | null | undefined): boolean {
   return SUPER_ADMIN_ROLES.has((role ?? '').trim().toLowerCase());
 }
 
+/** The registration table is school-scoped; some legacy profiles still use organization_id. */
+export function resolveRegistrationSchoolId(
+  profile: Pick<StaffProfile, 'preschool_id' | 'organization_id'> | null | undefined,
+): string | null {
+  return profile?.preschool_id || profile?.organization_id || null;
+}
+
 /** Pure decision: may this profile act on registrations of the given school? */
 export function canManageSchoolRegistrations(
   profile: Pick<StaffProfile, 'role' | 'preschool_id' | 'organization_id'> | null,

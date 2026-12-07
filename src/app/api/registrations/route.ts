@@ -5,6 +5,7 @@ import {
   registrationAuthErrorResponse,
   requireRegistrationStaff,
 } from '@/lib/registration-staff-auth';
+import { resolveRegistrationSchoolId } from '@/lib/registration-staff-policy';
 import { getServiceRoleClient } from '@/lib/supabase';
 
 const ALLOWED_STATUS_FILTERS = new Set(['pending', 'approved', 'rejected']);
@@ -24,7 +25,10 @@ export async function GET(request: NextRequest) {
       .order('created_at', { ascending: false });
 
     if (!staff.isSuperAdmin) {
-      const schoolId = staff.preschoolId ?? staff.organizationId;
+      const schoolId = resolveRegistrationSchoolId({
+        preschool_id: staff.preschoolId,
+        organization_id: staff.organizationId,
+      });
       if (!schoolId) return NextResponse.json({ success: true, data: [] }, { status: 200 });
       query = query.eq('organization_id', schoolId);
     }

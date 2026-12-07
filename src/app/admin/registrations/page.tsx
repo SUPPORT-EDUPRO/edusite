@@ -286,7 +286,7 @@ export default function RegistrationsPage() {
                         </div>
                         {reg.discount_amount && reg.discount_amount > 0 && (
                           <div className="text-xs text-green-600">
-                            {reg.discount_amount}% off
+                            R{reg.discount_amount} off
                           </div>
                         )}
                       </td>

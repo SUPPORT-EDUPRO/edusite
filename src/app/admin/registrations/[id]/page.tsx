@@ -374,7 +374,7 @@ export default function RegistrationDetailPage() {
                 {registration.discount_amount && (
                   <div>
                     <label className="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Discount</label>
-                    <p className="mt-1 text-base font-medium text-green-600 dark:text-green-400">{registration.discount_amount}% off</p>
+                    <p className="mt-1 text-base font-medium text-green-600 dark:text-green-400">R{registration.discount_amount} off</p>
                   </div>
                 )}
                 {registration.coupon_code && (
