@@ -16,6 +16,9 @@ const values = {
   childLegalName: 'Amahle Mokoena',
   childDateOfBirth: '2020-04-12',
   intendedStart: 'Start of the 2027 school year',
+  emergencyContact: 'Thandiwe Mokoena',
+  emergencyContactPhone: '0820001111',
+  emergencyContactRelationship: 'Grandmother',
   siblingEnrolled: true,
   termsConsent: true,
   contactConsent: true,
@@ -68,6 +71,13 @@ describe('persistYoungEagles2027Registration', () => {
     expect(built.row.discount_amount).toBe(400);
     expect(built.row.registration_fee_amount).toBe(0);
     expect(built.row.terms_accepted).toBe(true);
+    // Must match the live `registration_requests.emergency_contact_relationship` column and
+    // what the EduDash sync edge function reads back. A mismatch makes the insert fail with
+    // an unknown-column error for every submission.
+    expect(built.row).not.toHaveProperty('emergency_contact_relation');
+    expect(built.row.emergency_contact_name).toBe('Thandiwe Mokoena');
+    expect(built.row.emergency_contact_phone).toBe('0820001111');
+    expect(built.row.emergency_contact_relationship).toBe('Grandmother');
   });
 
   it('rejects a forged organization id', () => {

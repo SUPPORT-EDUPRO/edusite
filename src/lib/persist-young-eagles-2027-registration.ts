@@ -22,6 +22,9 @@ export interface PersistYoungEagles2027Input {
 
 export interface PersistYoungEagles2027Result {
   id: string;
+  organizationId: string;
+  campaignId: string | null;
+  academicYear: string;
   paymentReference: string;
   registrationFeeAmount: number;
   discountAmount: number;
@@ -76,7 +79,7 @@ export function buildYoungEagles2027RegistrationRow(input: PersistYoungEagles202
       student_dob: input.values.childDateOfBirth,
       emergency_contact_name: input.values.emergencyContact.trim() || null,
       emergency_contact_phone: input.values.emergencyContactPhone.trim() || null,
-      emergency_contact_relation: input.values.emergencyContactRelationship.trim() || null,
+      emergency_contact_relationship: input.values.emergencyContactRelationship.trim() || null,
       preferred_start_date: defaultPreferredStartDate(),
       special_requests: [
         input.values.intendedStart,
@@ -152,6 +155,9 @@ export async function persistYoungEagles2027Registration(
 
   return {
     id: data.id,
+    organizationId: row.organization_id,
+    campaignId: persistFields.campaign_applied,
+    academicYear: row.academic_year,
     paymentReference,
     registrationFeeAmount: persistFields.registration_fee_amount,
     discountAmount: persistFields.discount_amount,
