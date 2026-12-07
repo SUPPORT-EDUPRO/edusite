@@ -1,34 +1,44 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { createClient } from '@/lib/auth';
+import {
+  assertCanManageSchool,
+  registrationAuthErrorResponse,
+  requireRegistrationStaff,
+} from '@/lib/registration-staff-auth';
+import { getServiceRoleClient } from '@/lib/supabase';
 
 export async function POST(req: NextRequest) {
   try {
-    const supabase = createClient();
-    
-    // Check authentication
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
     const { registrationId, verified } = await req.json();
 
-    if (!registrationId || typeof verified !== 'boolean') {
+    if (typeof registrationId !== 'string' || typeof verified !== 'boolean') {
       return NextResponse.json(
         { error: 'Missing required fields: registrationId, verified' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    // Update payment verification status
+    const staff = await requireRegistrationStaff();
+    const supabase = getServiceRoleClient();
+    const { data: registration, error: fetchError } = await supabase
+      .from('registration_requests')
+      .select('id, organization_id')
+      .eq('id', registrationId)
+      .maybeSingle();
+
+    if (fetchError || !registration) {
+      return NextResponse.json({ error: 'Registration not found' }, { status: 404 });
+    }
+    assertCanManageSchool(staff, registration.organization_id);
+
     const { data, error } = await supabase
       .from('registration_requests')
-      .update({ 
+      .update({
         payment_verified: verified,
-        payment_date: verified ? new Date().toISOString() : null
+        payment_date: verified ? new Date().toISOString() : null,
       })
       .eq('id', registrationId)
+      .eq('organization_id', registration.organization_id)
       .select()
       .single();
 
@@ -37,16 +47,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ 
-      success: true, 
+    return NextResponse.json({
+      success: true,
       data,
-      message: verified ? 'Payment verified successfully' : 'Payment verification removed'
+      message: verified ? 'Payment verified successfully' : 'Payment verification removed',
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const authResponse = registrationAuthErrorResponse(error);
+    if (authResponse) return authResponse;
     console.error('Verify payment error:', error);
     return NextResponse.json(
-      { error: error.message || 'Internal server error' },
-      { status: 500 }
+      { error: 'Internal server error' },
+      { status: 500 },
     );
   }
 }
