@@ -1,5 +1,25 @@
 # Registration email fix and migration sync — continuation
 
+## Current resume point — 2026-12-05, Codex continuation
+
+- **Objective and latest recorded steering:** deploy the corrected `sync-registration-to-edudash` Edge Function after testing it with an existing EduSitePro registration. This steering is recorded in the Bridge conversation context; the current turn supplied no replacement task.
+- **Checkout observed at pickup:** `/run/media/vaxon/axon-data/projectx/product/edusitepro`, branch `fix/emergency-contact-digits`, `HEAD` `32f4298f612e815a6902e78b2283e1e1318a2135`, 147 commits ahead of `origin/main`, with 12 modified and 8 untracked paths. The checkout is not clean, so no commit or push may be inferred.
+- **Verified local function fix:** `supabase/functions/sync-registration-to-edudash/index.ts` is dirty and maps the EduSitePro source field `record.emergency_contact_relationship` to the destination key `emergency_contact_relation` at line 89. The direct public-form persistence file already writes `emergency_contact_relation` at line 79.
+- **Fresh release-blocking finding:** `src/app/dashboard/admin/registrations/[id]/page.tsx:109-115` invokes the production function with `{ registration_id }`, but the local function at `supabase/functions/sync-registration-to-edudash/index.ts:24` destructures `{ record }` and reads `record.id` at line 35. This deployed copy would throw for the current approval caller. Do not deploy until the function contract is reconciled and tested with an existing non-sensitive registration.
+- **CLI availability:** the `supabase` command remains absent from `PATH`; `package.json` has no Supabase CLI dependency and no local binary was found. The Bridge approved-service catalog available to this continuation has read-only Supabase migration/snapshot commands, not Edge Function deploy. Do not repeat the historical direct deployment command unchanged.
+- **Testing status:** no existing registration has been synced in this continuation. A live test is a remote upsert; perform only after the request-shape fix, using an identified non-sensitive existing record, with the function response and destination-row check retained.
+- **Exact next action:** reconcile the function's expected request body with the approval caller before any deployment: either make the caller supply a complete `record` payload, or implement the documented `{ registration_id }` lookup flow in the function and add a focused regression test for that payload. Re-check the deployed function's intended contract before choosing, because the source is a dirty local copy and has not been compared with production.
+- **Migration limit:** do not run `db push` or `migration repair` from this repository against the shared production database. The earlier peer report says its migration ledger is not represented locally; this continuation has not independently rechecked it.
+- **Ownership and coordination:** advisory claim `bridge_claim_716f38c9102d4723949122f02bf7c560` covers this continuation record through 2026-12-05 17:45 UTC. No live peer session was contacted from this turn.
+- **Updated:** 2026-12-05; exact Bridge clock not queried.
+
+### Pickup receipt — 2026-12-05
+
+- Read `references/handoff-contract.md`, current Git state/diff, the prior continuation record, function source, local CLI availability and repository package metadata.
+- Historical claims in the old handoff and quoted Bridge context are retained as reported context, not promoted to fresh live-database evidence.
+- First unfinished action remains a guarded function deployment; no implementation path was edited in this continuation other than this required record.
+- Fresh re-check found the request-body contract contradiction above; it is a release blocker, not an inference from peer context.
+
 ## Current resume point — 2026-12-04, takeover from Codex (supersedes the section below where they differ)
 
 - **Steering:** Sir King: take over first with the agent-work-continuation skill, Codex ran out of usage. Also pending: a cross-workspace tell from `young-eagles-day-care` asking for the live emergency-contact column result first.
