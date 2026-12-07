@@ -57,7 +57,7 @@ Replace the values in `/home/king/Desktop/edusitepro/.env.local`:
 # ============================================
 # IMPORTANT: Use HTTPS URL, not PostgreSQL connection string
 NEXT_PUBLIC_SUPABASE_URL=https://bppuzibjlxgfwrujzfsz.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJwcHV6aWJqbHhnZndydWp6ZnN6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTM3NDM3MzAsImV4cCI6MjA2OTMxOTczMH0.LcoKy-VzT6nKLPjcb6BXKHocj4E7DuUQPyH_bmfGbWA
+NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbG... (your project's anon key)
 SUPABASE_SERVICE_ROLE_KEY=[PASTE YOUR SERVICE ROLE KEY HERE]
 ```
 
