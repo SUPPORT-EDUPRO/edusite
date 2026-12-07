@@ -2,7 +2,9 @@ import { YOUNG_EAGLES_REGISTRATION_FEE_RAND } from '@/lib/young-eagles-fees';
 
 export const REGISTRATION_CAMPAIGN_PERCENTAGE = 50;
 export const MARKETING_CAMPAIGN_PUBLIC_COLUMNS =
-  'id, organization_id, name, promo_code, discount_type, discount_value, current_redemptions, max_redemptions, reserved_redemptions, confirmed_redemptions, pop_reservation_enabled, active, start_date, end_date, campaign_type, auto_apply, featured';
+  'id, organization_id, name, promo_code, discount_type, discount_value, current_redemptions, max_redemptions, active, start_date, end_date, campaign_type, auto_apply, featured';
+export const MARKETING_CAMPAIGN_COUNTER_COLUMNS =
+  'reserved_redemptions, confirmed_redemptions, pop_reservation_enabled';
 
 export interface MarketingCampaignRow {
   id: string;

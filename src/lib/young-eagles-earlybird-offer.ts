@@ -4,6 +4,7 @@ import { CURRENT_ACADEMIC_YEAR } from '@/lib/academic-year';
 import {
   applyRegistrationFeeDiscount,
   isCampaignInDateWindow,
+  MARKETING_CAMPAIGN_COUNTER_COLUMNS,
   MARKETING_CAMPAIGN_PUBLIC_COLUMNS,
   type MarketingCampaignRow,
   type RegistrationCampaignView,
@@ -154,14 +155,23 @@ async function loadYoungEaglesEarlybirdOfferRecord(
   }
   if (!campaign) return null;
 
-  const typedCampaign = campaign as MarketingCampaignRow;
+  let typedCampaign = campaign as MarketingCampaignRow;
   if (!isCampaignInDateWindow(typedCampaign, now)) return null;
-  // The live allocation trigger only tracks campaigns that explicitly opt in.
-  // Never advertise a limited offer whose reservations would not be counted.
-  if (typedCampaign.pop_reservation_enabled !== true) return null;
+
+  // Counter columns are being introduced independently in the linked databases.
+  // Query them separately so an older EduSitePro schema can still serve the offer
+  // from its tenant-scoped registration rows instead of failing the whole page.
+  const { data: counterRow, error: counterError } = await client
+    .from('marketing_campaigns')
+    .select(MARKETING_CAMPAIGN_COUNTER_COLUMNS)
+    .eq('id', typedCampaign.id)
+    .maybeSingle();
+  if (!counterError && counterRow) {
+    typedCampaign = { ...typedCampaign, ...(counterRow as Partial<MarketingCampaignRow>) };
+  }
 
   const counterAllocation = summarizeCampaignCounterAllocation(typedCampaign);
-  if (counterAllocation) {
+  if (typedCampaign.pop_reservation_enabled === true && counterAllocation) {
     const offer = toOffer(typedCampaign, counterAllocation);
     return offer ? { campaign: typedCampaign, offer } : null;
   }
@@ -180,7 +190,7 @@ async function loadYoungEaglesEarlybirdOfferRecord(
   const allocation = summarizeCampaignAllocation(
     (registrations ?? []) as CampaignAllocationRow[],
     typedCampaign.max_redemptions ?? null,
-    true,
+    typedCampaign.pop_reservation_enabled !== false,
   );
   const offer = toOffer(typedCampaign, allocation);
   return offer ? { campaign: typedCampaign, offer } : null;

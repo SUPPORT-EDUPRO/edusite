@@ -67,7 +67,6 @@ Deno.serve(async (req) => {
       max_discount_amount: campaign.max_discount_amount,
       promo_code: campaign.promo_code,
       max_redemptions: campaign.max_redemptions,
-      current_redemptions: campaign.current_redemptions,
       min_purchase_amount: campaign.min_purchase_amount,
       start_date: campaign.start_date,
       end_date: campaign.end_date,

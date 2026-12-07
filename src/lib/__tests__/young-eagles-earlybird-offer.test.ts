@@ -26,11 +26,17 @@ const campaign = {
 function fakeClient(
   registrations: Array<Record<string, unknown>>,
   campaignRow: Record<string, unknown> = campaign,
+  counterResult: { data: Record<string, unknown> | null; error: unknown } = {
+    data: campaignRow,
+    error: null,
+  },
 ) {
   return {
     from(table: string) {
       const builder = {
-        select() {
+        selectedColumns: '',
+        select(columns: string) {
+          builder.selectedColumns = columns;
           return builder;
         },
         eq() {
@@ -52,7 +58,9 @@ function fakeClient(
           return builder;
         },
         async maybeSingle() {
-          return { data: table === 'marketing_campaigns' ? campaignRow : null, error: null };
+          if (table !== 'marketing_campaigns') return { data: null, error: null };
+          if (builder.selectedColumns.includes('reserved_redemptions')) return counterResult;
+          return { data: campaignRow, error: null };
         },
         async in() {
           return {
@@ -172,6 +180,40 @@ describe('Young Eagles early-bird allocation', () => {
     ).resolves.toMatchObject({ code: 'EARLYBIRD', remaining: 27, maxRedemptions: 30 });
   });
 
+  it('falls back to registration rows when the optional counter columns are unavailable', async () => {
+    const registrations = [
+      { status: 'approved', proof_of_payment_url: null, payment_verified: false },
+      { status: 'pending', proof_of_payment_url: 'proofs/one.pdf', payment_verified: false },
+    ];
+    const legacyCampaign = { ...campaign };
+    delete (legacyCampaign as Partial<typeof campaign>).pop_reservation_enabled;
+    const client = fakeClient(registrations, legacyCampaign, {
+      data: null,
+      error: { code: '42703', message: 'column does not exist' },
+    });
+
+    await expect(
+      loadYoungEaglesEarlybirdOffer(client as never, new Date('2026-12-05T10:00:00Z')),
+    ).resolves.toMatchObject({
+      allocation: { capacity: 30, confirmed: 1, reserved: 1, remaining: 28 },
+      available: true,
+    });
+  });
+
+  it('does not hold a spot for an application awaiting proof of payment', async () => {
+    const client = fakeClient(
+      [{ status: 'pending', proof_of_payment_url: null, payment_verified: false }],
+      { ...campaign, current_redemptions: 4 },
+      { data: null, error: { code: '42703', message: 'column does not exist' } },
+    );
+
+    await expect(
+      loadYoungEaglesEarlybirdOffer(client as never, new Date('2026-12-05T10:00:00Z')),
+    ).resolves.toMatchObject({
+      allocation: { capacity: 30, confirmed: 0, reserved: 0, remaining: 30 },
+    });
+  });
+
   it('does not auto-apply an exhausted offer', async () => {
     const registrations = Array.from({ length: 30 }, () => ({ status: 'approved' }));
     await expect(
@@ -182,18 +224,18 @@ describe('Young Eagles early-bird allocation', () => {
     ).resolves.toBeNull();
   });
 
-  it.each([false, undefined])(
-    'does not expose or auto-apply an offer whose POP allocation setting is %s',
-    async (popReservationEnabled) => {
-      const disabledCampaign = { ...campaign, pop_reservation_enabled: popReservationEnabled };
-      const client = fakeClient([], disabledCampaign) as never;
+  it('does not reserve pending POP spots when the database setting is disabled', async () => {
+    const disabledCampaign = { ...campaign, pop_reservation_enabled: false };
+    const client = fakeClient(
+      [{ status: 'pending', proof_of_payment_url: 'proofs/one.pdf', payment_verified: false }],
+      disabledCampaign,
+    ) as never;
 
-      await expect(
-        loadYoungEaglesEarlybirdOffer(client, new Date('2026-12-05T10:00:00Z')),
-      ).resolves.toBeNull();
-      await expect(
-        loadActiveYoungEaglesEarlybirdCampaign(client, new Date('2026-12-05T10:00:00Z')),
-      ).resolves.toBeNull();
-    },
-  );
+    await expect(
+      loadYoungEaglesEarlybirdOffer(client, new Date('2026-12-05T10:00:00Z')),
+    ).resolves.toMatchObject({
+      allocation: { capacity: 30, confirmed: 0, reserved: 0, remaining: 30 },
+      available: true,
+    });
+  });
 });
