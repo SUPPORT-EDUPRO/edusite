@@ -6,7 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect,useState } from 'react';
 
 import AdminLayout from '@/components/admin/AdminLayout';
-import { getServiceRoleClient } from '@/lib/supabase';
+import { adminApi, approveRegistration } from '@/lib/admin-api-client';
 
 interface Registration {
   id: string;
@@ -26,6 +26,7 @@ interface Registration {
   coupon_code: string | null;
   payment_reference: string | null;
   proof_of_payment_url: string | null;
+  payment_verified: boolean | null;
   status: 'pending' | 'approved' | 'rejected' | 'waitlisted';
   created_at: string;
   approved_at: string | null;
@@ -50,15 +51,7 @@ export default function RegistrationDetailPage() {
   const fetchRegistration = async () => {
     setLoading(true);
     try {
-      const supabase = getServiceRoleClient();
-      
-      const { data, error } = await supabase
-        .from('registration_requests')
-        .select('*, organizations(name)')
-        .eq('id', params.id)
-        .single();
-
-      if (error) throw error;
+      const { data } = await adminApi<{ data: Registration }>(`/api/registrations/${params.id}`);
       setRegistration(data);
     } catch (error) {
       console.error('Error fetching registration:', error);
@@ -71,31 +64,26 @@ export default function RegistrationDetailPage() {
 
   const handleApprove = async () => {
     if (!registration) return;
-    
-    if (!confirm(`Approve registration for ${registration.student_first_name} ${registration.student_last_name}?`)) {
+
+    const verifyNote =
+      registration.proof_of_payment_url && !registration.payment_verified
+        ? '\n- Mark the uploaded proof of payment as verified'
+        : '';
+    const learner = `${registration.student_first_name} ${registration.student_last_name}`;
+    if (!confirm(`Approve registration for ${learner}?\n\nThis will:${verifyNote}\n- Approve the registration\n- Create the parent account and learner in EduDashPro\n- Email login details to a new parent`)) {
       return;
     }
 
     setProcessing(true);
     try {
-      const supabase = getServiceRoleClient();
+      await approveRegistration(registration);
 
-      const { error } = await supabase
-        .from('registration_requests')
-        .update({
-          status: 'approved',
-          approved_at: new Date().toISOString(),
-          approved_by: 'admin',
-        })
-        .eq('id', registration.id);
-
-      if (error) throw error;
-
-      alert('Registration approved successfully!');
+      alert('✅ Registration approved successfully!');
       router.push('/admin/registrations');
     } catch (error) {
       console.error('Error approving registration:', error);
-      alert('Failed to approve registration');
+      alert(`Failed to approve registration: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      fetchRegistration();
     } finally {
       setProcessing(false);
     }
@@ -110,14 +98,7 @@ export default function RegistrationDetailPage() {
 
     setProcessing(true);
     try {
-      const supabase = getServiceRoleClient();
-
-      const { error } = await supabase
-        .from('registration_requests')
-        .update({ status: 'rejected' })
-        .eq('id', registration.id);
-
-      if (error) throw error;
+      await adminApi('/api/registrations/reject', 'POST', { registrationId: registration.id });
 
       alert('Registration rejected');
       router.push('/admin/registrations');

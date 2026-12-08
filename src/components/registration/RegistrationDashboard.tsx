@@ -16,7 +16,9 @@ import {
 import { useEffect,useState } from 'react';
 
 import { CURRENT_ACADEMIC_YEAR } from '@/lib/academic-year';
-import { supabase } from '@/lib/supabase';
+import { createClient } from '@/lib/supabase-browser';
+
+const supabase = createClient();
 
 interface RegistrationRequest {
   id: string;

@@ -12,6 +12,8 @@ const customJestConfig: Config = {
   setupFilesAfterEnv: ['<rootDir>/src/test/setupTests.ts'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
+    // Next resolves `server-only` itself; Jest needs the empty stub.
+    '^server-only$': '<rootDir>/node_modules/next/dist/compiled/server-only/empty.js',
   },
   testPathIgnorePatterns: ['<rootDir>/.next/', '<rootDir>/node_modules/'],
   coveragePathIgnorePatterns: ['/node_modules/', '/.next/', '/src/test/', '/public/'],

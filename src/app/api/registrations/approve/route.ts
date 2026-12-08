@@ -268,6 +268,7 @@ export async function POST(request: NextRequest) {
       .from('registration_requests')
       .update({
         status: 'approved',
+        ...(registration.payment_verified ? { registration_fee_paid: true } : {}),
         reviewed_by: staff.userId,
         reviewed_date: new Date().toISOString(),
         edudash_student_id: studentRow.id,

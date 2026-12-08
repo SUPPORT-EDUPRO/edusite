@@ -403,6 +403,43 @@ describe('POST /api/registrations/approve', () => {
     },
   );
 
+  it.each([
+    ['parent account', 'Failed to create the parent account'],
+    ['learner', 'Failed to create the learner'],
+  ])('leaves the status unchanged when the %s sync fails', async (step, message) => {
+    const registration = {
+      ...BASE_REGISTRATION,
+      guardian_name: 'New Parent',
+      guardian_email: 'new.parent@example.com',
+      edudash_student_id: null,
+    };
+    const upToParent: QueuedCall[] = [
+      { table: 'registration_requests', result: { data: registration, error: null } },
+      { table: 'profiles', result: { data: null, error: null } },
+    ];
+    const upToLearner: QueuedCall[] = [
+      ...upToParent,
+      { table: 'profiles', result: { error: null } },
+      { table: 'students', result: { data: null } },
+      { table: 'preschools', result: { data: { name: 'Test School' } } },
+      { table: 'students', result: { data: [] } },
+      { table: 'students', result: { data: null, error: { code: 'XX000', message: 'down' } } },
+    ];
+    const supabase =
+      step === 'learner'
+        ? makeSupabaseStub(upToLearner, { data: { user: { id: 'new-id' } }, error: null })
+        : makeSupabaseStub(upToParent, { data: { user: null }, error: { message: 'auth down' } });
+    (getServiceRoleClient as jest.Mock).mockReturnValue(supabase);
+
+    const response = await POST(makeRequest({ registrationId: REGISTRATION_ID }));
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: message });
+    // The only registration_requests call is the initial read, so no status write happened.
+    expect(supabase.from.mock.calls.filter(([t]) => t === 'registration_requests')).toHaveLength(1);
+    expect(supabase.assertQueueDrained()).toBe(true);
+  });
+
   it('returns Internal server error when an unexpected exception is thrown', async () => {
     (getServiceRoleClient as jest.Mock).mockImplementation(() => {
       throw new Error('boom');

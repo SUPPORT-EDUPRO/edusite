@@ -4,8 +4,8 @@ import {Edit2, Plus, Save, Ticket, Trash2, X } from 'lucide-react';
 import { useEffect,useState } from 'react';
 
 import AdminLayout from '@/components/admin/AdminLayout';
+import { adminApi } from '@/lib/admin-api-client';
 import { summarizeDashboardCampaignCounters } from '@/lib/dashboard-campaign-counters';
-import { getServiceRoleClient } from '@/lib/supabase';
 
 interface Campaign {
   id: string;
@@ -60,14 +60,7 @@ export default function CampaignsPage() {
   const fetchCampaigns = async () => {
     setLoading(true);
     try {
-      const supabase = getServiceRoleClient();
-      
-      const { data, error } = await supabase
-        .from('marketing_campaigns')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
+      const { data } = await adminApi<{ data: Campaign[] }>('/api/admin/campaigns');
       setCampaigns(data || []);
     } catch (error) {
       console.error('Error fetching campaigns:', error);
@@ -79,47 +72,7 @@ export default function CampaignsPage() {
 
   const handleCreateCampaign = async () => {
     try {
-      const supabase = getServiceRoleClient();
-
-      // Get current user's organization
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        alert('You must be logged in to create campaigns');
-        return;
-      }
-
-      // Get user's organization_id from profiles
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('organization_id')
-        .eq('id', session.user.id)
-        .single();
-
-      if (!profile?.organization_id) {
-        alert('Could not determine your organization. Please contact support.');
-        return;
-      }
-
-      const { error } = await supabase
-        .from('marketing_campaigns')
-        .insert({
-          organization_id: profile.organization_id,
-          name: newCampaign.name,
-          promo_code: newCampaign.promo_code.toUpperCase(),
-          campaign_type: newCampaign.campaign_type,
-          description: newCampaign.description || null,
-          terms_conditions: newCampaign.terms_conditions || null,
-          discount_type: newCampaign.discount_type,
-          discount_value: ['percentage', 'fixed_amount'].includes(newCampaign.discount_type)
-            ? newCampaign.discount_value
-            : null,
-          max_redemptions: newCampaign.max_redemptions,
-          start_date: newCampaign.start_date,
-          end_date: newCampaign.end_date,
-          active: newCampaign.active,
-        });
-
-      if (error) throw error;
+      await adminApi('/api/admin/campaigns', 'POST', newCampaign);
 
       alert('✅ Campaign created successfully!');
       setCreating(false);
@@ -145,16 +98,9 @@ export default function CampaignsPage() {
 
   const handleUpdateSlots = async (campaignId: string, maxRedemptions: number) => {
     try {
-      const supabase = getServiceRoleClient();
-
-      const { error } = await supabase
-        .from('marketing_campaigns')
-        .update({
-          max_redemptions: maxRedemptions,
-        })
-        .eq('id', campaignId);
-
-      if (error) throw error;
+      await adminApi(`/api/admin/campaigns/${campaignId}`, 'PATCH', {
+        max_redemptions: maxRedemptions,
+      });
 
       alert('✅ Campaign slots updated successfully!');
       setEditing(null);
@@ -167,14 +113,7 @@ export default function CampaignsPage() {
 
   const handleToggleActive = async (campaignId: string, currentActive: boolean) => {
     try {
-      const supabase = getServiceRoleClient();
-
-      const { error } = await supabase
-        .from('marketing_campaigns')
-        .update({ active: !currentActive })
-        .eq('id', campaignId);
-
-      if (error) throw error;
+      await adminApi(`/api/admin/campaigns/${campaignId}`, 'PATCH', { active: !currentActive });
 
       fetchCampaigns();
     } catch (error: any) {
@@ -189,14 +128,7 @@ export default function CampaignsPage() {
     }
 
     try {
-      const supabase = getServiceRoleClient();
-
-      const { error } = await supabase
-        .from('marketing_campaigns')
-        .delete()
-        .eq('id', campaignId);
-
-      if (error) throw error;
+      await adminApi(`/api/admin/campaigns/${campaignId}`, 'DELETE');
 
       alert('✅ Campaign deleted successfully!');
       fetchCampaigns();

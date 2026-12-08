@@ -1,12 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, Check, X, Calendar, User, Baby, Mail, Phone, MapPin, FileText } from 'lucide-react';
+import { ArrowLeft, Baby, Calendar, Check, FileText,Mail, MapPin, Phone, User, X } from 'lucide-react';
 import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
+import { useEffect,useState } from 'react';
 
 import AdminLayout from '@/components/admin/AdminLayout';
-import { getServiceRoleClient } from '@/lib/supabase';
+import { adminApi, approveRegistration } from '@/lib/admin-api-client';
 
 interface Registration {
   id: string;
@@ -52,15 +52,7 @@ export default function RegistrationDetailPage() {
   const fetchRegistration = async () => {
     setLoading(true);
     try {
-      const supabase = getServiceRoleClient();
-      
-      const { data, error } = await supabase
-        .from('registration_requests')
-        .select('*, organizations(name)')
-        .eq('id', params.id)
-        .single();
-
-      if (error) throw error;
+      const { data } = await adminApi<{ data: Registration }>(`/api/registrations/${params.id}`);
       setRegistration(data);
     } catch (error) {
       console.error('Error fetching registration:', error);
@@ -73,62 +65,26 @@ export default function RegistrationDetailPage() {
 
   const handleApprove = async () => {
     if (!registration) return;
-    
-    if (!confirm(`Approve registration for ${registration.student_first_name} ${registration.student_last_name}?\n\nThis will:\n- Approve the registration\n- Create parent account in EduDashPro\n- Send welcome email with login instructions`)) {
+
+    const verifyNote =
+      registration.proof_of_payment_url && !registration.payment_verified
+        ? '\n- Mark the uploaded proof of payment as verified'
+        : '';
+    const learner = `${registration.student_first_name} ${registration.student_last_name}`;
+    if (!confirm(`Approve registration for ${learner}?\n\nThis will:${verifyNote}\n- Approve the registration\n- Create the parent account and learner in EduDashPro\n- Email login details to a new parent`)) {
       return;
     }
 
     setProcessing(true);
     try {
-      const supabase = getServiceRoleClient();
+      await approveRegistration(registration);
 
-      // Step 1: Update status to approved and verify payment if POP exists
-      const updates: any = {
-        status: 'approved',
-        approved_at: new Date().toISOString(),
-        approved_by: 'admin',
-      };
-
-      // If there's proof of payment, mark as verified and paid
-      if (registration.proof_of_payment_url) {
-        updates.payment_verified = true;
-        updates.registration_fee_paid = true;
-        updates.payment_date = new Date().toISOString();
-      }
-
-      const { error } = await supabase
-        .from('registration_requests')
-        .update(updates)
-        .eq('id', registration.id);
-
-      if (error) throw error;
-
-      // Step 2: Trigger sync to EduDashPro to create parent account and send email
-      console.log('[EduSitePro] Triggering sync to EduDashPro for registration:', registration.id);
-      
-      const syncResponse = await fetch('https://lvvvjywrmpcqrpvuptdi.supabase.co/functions/v1/sync-registration-to-edudash', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
-        },
-        body: JSON.stringify({ registration_id: registration.id }),
-      });
-
-      const syncResult = await syncResponse.json();
-      
-      if (!syncResponse.ok || !syncResult.success) {
-        console.error('[EduSitePro] Sync failed:', syncResult);
-        throw new Error(syncResult.error || 'Failed to sync registration to EduDashPro');
-      }
-
-      console.log('[EduSitePro] Sync successful:', syncResult);
-
-      alert('✅ Registration approved successfully!\n\n✉️ Parent account created and welcome email sent.');
+      alert('✅ Registration approved successfully!');
       router.push('/dashboard/admin/registrations');
     } catch (error) {
       console.error('Error approving registration:', error);
-      alert(`Failed to approve registration: ${error instanceof Error ? error.message : 'Unknown error'}\n\nThe registration status was updated but the parent account may not have been created. Please try syncing manually.`);
+      alert(`Failed to approve registration: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      fetchRegistration();
     } finally {
       setProcessing(false);
     }
@@ -143,14 +99,7 @@ export default function RegistrationDetailPage() {
 
     setProcessing(true);
     try {
-      const supabase = getServiceRoleClient();
-
-      const { error } = await supabase
-        .from('registration_requests')
-        .update({ status: 'rejected' })
-        .eq('id', registration.id);
-
-      if (error) throw error;
+      await adminApi('/api/registrations/reject', 'POST', { registrationId: registration.id });
 
       alert('Registration rejected');
       router.push('/dashboard/admin/registrations');

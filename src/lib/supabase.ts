@@ -3,6 +3,8 @@
  * Server-side client for database operations
  */
 
+import 'server-only';
+
 import { createClient } from '@supabase/supabase-js';
 
 // Next.js only inlines NEXT_PUBLIC_* vars for static process.env access.
