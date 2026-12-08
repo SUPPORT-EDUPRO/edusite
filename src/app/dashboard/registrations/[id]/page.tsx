@@ -6,6 +6,7 @@ import RegistrationActions from '@/components/dashboard/RegistrationActions';
 import ResendEmailButton from '@/components/dashboard/ResendEmailButton';
 import { createClient } from '@/lib/auth';
 import { getServiceRoleClient } from '@/lib/supabase';
+import { proofOfPaymentViewHref } from '@/lib/proof-of-payment-view';
 
 interface Registration {
   id: string;
@@ -247,7 +248,7 @@ export default async function RegistrationDetailPage({
                   </div>
                   <div>
                     <a
-                      href={registration.proof_of_payment_url}
+                      href={proofOfPaymentViewHref(registration.id)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-2 rounded-lg bg-blue-100 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-200 transition-colors"

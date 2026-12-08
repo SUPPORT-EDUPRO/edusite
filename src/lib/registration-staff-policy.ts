@@ -1,9 +1,10 @@
 /**
- * Roles allowed to manage registrations. This mirrors the live row level security on
- * registration_requests: principals for their own school, super admins for every school.
+ * Roles allowed to manage registrations on these server routes: principals and school admins for
+ * their own school, super admins for every school. The routes use the service role, so this is
+ * wider than the row level security on registration_requests, which does not name `admin`.
  */
 export const SUPER_ADMIN_ROLES = new Set(['superadmin', 'super_admin']);
-export const SCHOOL_STAFF_ROLES = new Set(['principal', 'principal_admin']);
+export const SCHOOL_STAFF_ROLES = new Set(['principal', 'principal_admin', 'admin']);
 
 export interface StaffProfile {
   id: string;

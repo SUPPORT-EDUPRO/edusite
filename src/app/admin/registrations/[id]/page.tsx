@@ -7,6 +7,7 @@ import { useEffect,useState } from 'react';
 
 import AdminLayout from '@/components/admin/AdminLayout';
 import { adminApi, approveRegistration } from '@/lib/admin-api-client';
+import { proofOfPaymentViewHref } from '@/lib/proof-of-payment-view';
 
 interface Registration {
   id: string;
@@ -390,7 +391,7 @@ export default function RegistrationDetailPage() {
                 {/* POP Image Preview */}
                 <div className="overflow-hidden rounded-lg border-2 border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
                   <img 
-                    src={registration.proof_of_payment_url} 
+                    src={proofOfPaymentViewHref(registration.id)} 
                     alt="Proof of Payment"
                     className="w-full h-auto object-contain"
                     style={{ maxHeight: '600px' }}
@@ -401,7 +402,7 @@ export default function RegistrationDetailPage() {
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <a
-                      href={registration.proof_of_payment_url}
+                      href={proofOfPaymentViewHref(registration.id)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700"

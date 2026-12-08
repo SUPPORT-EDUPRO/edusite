@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { proofOfPaymentViewHref } from '@/lib/proof-of-payment-view';
 
 interface Registration {
   id: string;
@@ -244,7 +245,7 @@ export default function RegistrationsList({ registrations }: RegistrationsListPr
                       </span>
                     )}
                     <a
-                      href={reg.proof_of_payment_url}
+                      href={proofOfPaymentViewHref(reg.id)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="mt-1 block text-xs text-blue-600 hover:text-blue-800 hover:underline"
@@ -430,7 +431,7 @@ export default function RegistrationsList({ registrations }: RegistrationsListPr
                     {reg.proof_of_payment_url ? (
                       <div className="space-y-1">
                         <a
-                          href={reg.proof_of_payment_url}
+                          href={proofOfPaymentViewHref(reg.id)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="block text-xs text-blue-600 hover:text-blue-800 hover:underline"

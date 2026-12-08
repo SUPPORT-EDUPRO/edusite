@@ -91,8 +91,14 @@ describe('canManageSchoolRegistrations', () => {
     ).toBe(true);
   });
 
+  it('lets a school admin manage their own school only', () => {
+    const admin = { role: 'admin', preschool_id: SCHOOL, organization_id: SCHOOL };
+    expect(canManageSchoolRegistrations(admin, SCHOOL)).toBe(true);
+    expect(canManageSchoolRegistrations(admin, OTHER)).toBe(false);
+  });
+
   it('denies parents, teachers and missing profiles', () => {
-    for (const role of ['parent', 'teacher', 'student', 'admin']) {
+    for (const role of ['parent', 'teacher', 'student']) {
       expect(
         canManageSchoolRegistrations(
           { role, preschool_id: SCHOOL, organization_id: SCHOOL },

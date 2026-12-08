@@ -3,6 +3,7 @@
 import { CheckCircle, Eye,XCircle } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect,useState } from 'react';
+import { proofOfPaymentViewHref } from '@/lib/proof-of-payment-view';
 
 interface Registration {
   id: string;
@@ -134,7 +135,7 @@ export default function RegistrationActions({ registration }: RegistrationAction
               </p>
             </div>
             <a
-              href={registration.proof_of_payment_url || '#'}
+              href={proofOfPaymentViewHref(registration.id)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 transition-colors"
