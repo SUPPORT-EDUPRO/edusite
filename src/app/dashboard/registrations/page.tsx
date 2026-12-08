@@ -168,7 +168,9 @@ export default async function RegistrationsPage({
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <div className="rounded-lg border-l-4 border-blue-500 bg-white p-4 shadow-sm">
           <div className="text-2xl font-bold text-stone-900">{stats.total}</div>
-          <div className="text-sm text-stone-600">Total</div>
+          <div className="text-sm text-stone-600">
+            Total {selectedYear ? `(${selectedYear})` : '(All years)'}
+          </div>
         </div>
         <div className="rounded-lg border-l-4 border-yellow-500 bg-white p-4 shadow-sm">
           <div className="text-2xl font-bold text-stone-900">{stats.pending}</div>

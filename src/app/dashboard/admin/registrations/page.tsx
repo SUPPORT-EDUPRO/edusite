@@ -43,14 +43,15 @@ export default function RegistrationsPage() {
 
   useEffect(() => {
     fetchRegistrations();
-  }, [filter]);
+  }, []);
 
+  // Fetch every registration once; the status tabs below filter the already
+  // loaded list instead of re-fetching, so the stat cards always reflect the
+  // organization's true counts rather than whichever tab is active.
   const fetchRegistrations = async () => {
     setLoading(true);
     try {
-      const { data } = await adminApi<{ data: Registration[] }>(
-        `/api/registrations?status=${filter}`,
-      );
+      const { data } = await adminApi<{ data: Registration[] }>('/api/registrations?status=all');
       setRegistrations(data || []);
     } catch (error) {
       console.error('Error fetching registrations:', error);
@@ -141,6 +142,7 @@ export default function RegistrationsPage() {
   };
 
   const filteredRegistrations = registrations.filter((reg) => {
+    if (filter !== 'all' && reg.status !== filter) return false;
     const searchLower = searchTerm.toLowerCase();
     return (
       reg.student_first_name.toLowerCase().includes(searchLower) ||
