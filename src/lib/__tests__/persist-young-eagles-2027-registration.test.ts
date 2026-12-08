@@ -71,13 +71,14 @@ describe('persistYoungEagles2027Registration', () => {
     expect(built.row.discount_amount).toBe(400);
     expect(built.row.registration_fee_amount).toBe(0);
     expect(built.row.terms_accepted).toBe(true);
-    // Must match the live `registration_requests.emergency_contact_relationship` column and
-    // what the EduDash sync edge function reads back. A mismatch makes the insert fail with
-    // an unknown-column error for every submission.
-    expect(built.row).not.toHaveProperty('emergency_contact_relation');
+    // Must match the live EduDash-Pro (lvvvjywrmpcqrpvuptdi) `registration_requests` table, which
+    // has `emergency_contact_relation` and NO `emergency_contact_relationship` (checked in its
+    // SQL editor on 2026-12-08). A mismatch makes the insert fail with an unknown-column error
+    // for every submission.
+    expect(built.row).not.toHaveProperty('emergency_contact_relationship');
     expect(built.row.emergency_contact_name).toBe('Thandiwe Mokoena');
     expect(built.row.emergency_contact_phone).toBe('0820001111');
-    expect(built.row.emergency_contact_relationship).toBe('Grandmother');
+    expect(built.row.emergency_contact_relation).toBe('Grandmother');
   });
 
   it('rejects a forged organization id', () => {
@@ -128,6 +129,51 @@ describe('persistYoungEagles2027Registration', () => {
     expect(inserted?.academic_year).toBe(CURRENT_ACADEMIC_YEAR);
     expect(inserted?.organization_id).toBe(YOUNG_EAGLES_ORGANIZATION_ID);
     expect(inserted?.status).toBe('pending');
+
+    await expect(
+      persistYoungEagles2027Registration(client as never, {
+        organizationId: YOUNG_EAGLES_ORGANIZATION_ID,
+        values,
+        campaign: null,
+      }),
+    ).rejects.toThrow('already exists');
+  });
+
+  it('surfaces the friendly duplicate message on a race (both requests pass the SELECT check)', async () => {
+    // Two near-simultaneous submissions can both see no existing row before either
+    // INSERT lands — the DB's unique index is what actually catches the second one.
+    const client = {
+      from() {
+        return {
+          select() {
+            return this;
+          },
+          eq() {
+            return this;
+          },
+          async maybeSingle() {
+            return { data: null };
+          },
+          insert() {
+            return {
+              select() {
+                return this;
+              },
+              async single() {
+                return {
+                  data: null,
+                  error: {
+                    code: '23505',
+                    message:
+                      'duplicate key value violates unique constraint "registration_requests_young_eagles_duplicate_guard"',
+                  },
+                };
+              },
+            };
+          },
+        };
+      },
+    };
 
     await expect(
       persistYoungEagles2027Registration(client as never, {

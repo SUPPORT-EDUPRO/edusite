@@ -79,7 +79,7 @@ export function buildYoungEagles2027RegistrationRow(input: PersistYoungEagles202
       student_dob: input.values.childDateOfBirth,
       emergency_contact_name: input.values.emergencyContact.trim() || null,
       emergency_contact_phone: input.values.emergencyContactPhone.trim() || null,
-      emergency_contact_relationship: input.values.emergencyContactRelationship.trim() || null,
+      emergency_contact_relation: input.values.emergencyContactRelationship.trim() || null,
       preferred_start_date: defaultPreferredStartDate(),
       special_requests: [
         input.values.intendedStart,
@@ -150,6 +150,11 @@ export async function persistYoungEagles2027Registration(
     .select('id')
     .single();
   if (error || !data?.id) {
+    if (error?.code === '23505' && error.message?.includes('duplicate_guard')) {
+      throw new Error(
+        `A registration for ${row.student_first_name} ${row.student_last_name} already exists. Please contact the school if you need to update information.`,
+      );
+    }
     throw new Error(error?.message || 'Failed to submit registration. Please try again.');
   }
 
