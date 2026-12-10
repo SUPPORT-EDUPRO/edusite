@@ -116,12 +116,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
     const message = error instanceof Error ? error.message : '';
-    console.error('[Registration Submit API]', error);
+    const pg = (error ?? {}) as { pgCode?: string; pgDetails?: string; pgHint?: string };
+    console.error('[Registration Submit API]', {
+      code: pg.pgCode,
+      message,
+      details: pg.pgDetails,
+      hint: pg.pgHint,
+    });
     if (message.startsWith('A registration for ')) {
       return NextResponse.json({ error: message }, { status: 409 });
     }
     return NextResponse.json(
-      { error: 'We could not save your registration. Please try again or contact the school.' },
+      {
+        error: 'We could not save your registration. Please try again or contact the school.',
+        code: pg.pgCode ? `db_${pg.pgCode}` : 'save_failed',
+      },
       { status: 500 },
     );
   }

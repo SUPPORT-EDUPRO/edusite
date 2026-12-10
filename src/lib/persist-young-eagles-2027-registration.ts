@@ -155,7 +155,14 @@ export async function persistYoungEagles2027Registration(
         `A registration for ${row.student_first_name} ${row.student_last_name} already exists. Please contact the school if you need to update information.`,
       );
     }
-    throw new Error(error?.message || 'Failed to submit registration. Please try again.');
+    const saveError = new Error(error?.message || 'Failed to submit registration. Please try again.');
+    // Keep the Postgres diagnostics so the route can log them server-side.
+    Object.assign(saveError, {
+      pgCode: error?.code,
+      pgDetails: error?.details,
+      pgHint: error?.hint,
+    });
+    throw saveError;
   }
 
   return {
