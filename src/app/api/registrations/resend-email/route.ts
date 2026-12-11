@@ -8,6 +8,7 @@ import {
   requireRegistrationStaff,
 } from '@/lib/registration-staff-auth';
 import { getServiceRoleClient } from '@/lib/supabase';
+import { YOUNG_EAGLES_PRIMARY_EMAIL } from '@/lib/young-eagles-contact';
 
 /**
  * POST /api/registrations/resend-email
@@ -73,6 +74,8 @@ export async function POST(request: NextRequest) {
         to: registration.guardian_email,
         subject: emailContent.subject,
         html: emailContent.html,
+        text: emailContent.text,
+        replyTo: YOUNG_EAGLES_PRIMARY_EMAIL.label,
         from: schoolSender(schoolName),
         kind: 'registration_confirmation_resend',
         registrationId: registration.id,

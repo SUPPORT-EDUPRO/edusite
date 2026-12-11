@@ -21,6 +21,10 @@ export interface TransactionalEmail {
   to: string;
   subject: string;
   html: string;
+  /** Plain-text version, for mail apps that do not show HTML. */
+  text?: string;
+  /** Where a parent's reply goes; the sender itself is a no-reply address. */
+  replyTo?: string;
   /** Short machine label stored with the log row, e.g. `registration_confirmation`. */
   kind: string;
   registrationId?: string;
@@ -134,6 +138,8 @@ export async function sendTransactionalEmail(
           to: [email.to],
           subject: email.subject,
           html: email.html,
+          ...(email.text ? { text: email.text } : {}),
+          ...(email.replyTo ? { reply_to: email.replyTo } : {}),
         }),
       });
       const bodyText = await response.text().catch(() => '');
