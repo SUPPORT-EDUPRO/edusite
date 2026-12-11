@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { sendTransactionalEmail } from '@/lib/email/transactional';
 import { generateRegistrationConfirmation } from '@/lib/email-templates/registration-confirmation';
+import { YOUNG_EAGLES_PRIMARY_EMAIL } from '@/lib/young-eagles-contact';
 import { getServiceRoleClient } from '@/lib/supabase';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
     const registrationFee = Number(registration.registration_fee_amount ?? 0);
     const discountAmount = Number(registration.discount_amount ?? 0);
 
-    const { subject, html } = generateRegistrationConfirmation({
+    const { subject, html, text } = generateRegistrationConfirmation({
       parentName: registration.guardian_name,
       parentEmail: registration.guardian_email,
       studentName: `${registration.student_first_name} ${registration.student_last_name}`,
@@ -71,6 +72,8 @@ export async function POST(request: NextRequest) {
         to: registration.guardian_email,
         subject,
         html,
+        text,
+        replyTo: YOUNG_EAGLES_PRIMARY_EMAIL.label,
         kind: 'registration_confirmation',
         registrationId: registration.id,
         organizationId: registration.organization_id,

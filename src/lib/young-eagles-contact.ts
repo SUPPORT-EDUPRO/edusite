@@ -31,6 +31,7 @@ export const YOUNG_EAGLES_AFTERCARE_HOURS = '16:30–18:30';
 /** Registration-fee bank account, carried over from the existing upload-payment page. */
 export const YOUNG_EAGLES_BANKING = {
   bank: 'First National Bank (FNB)',
+  accountName: 'Young Eagles Home Care Centre',
   accountNumber: '62777403181',
   branchCode: '250655',
   accountType: 'Business',

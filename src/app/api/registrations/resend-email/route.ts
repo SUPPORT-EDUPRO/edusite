@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { schoolSender, sendTransactionalEmail } from '@/lib/email/transactional';
 import { generateRegistrationConfirmation } from '@/lib/email-templates/registration-confirmation';
+import { YOUNG_EAGLES_PRIMARY_EMAIL } from '@/lib/young-eagles-contact';
 import {
   assertCanManageSchool,
   registrationAuthErrorResponse,
@@ -73,6 +74,8 @@ export async function POST(request: NextRequest) {
         to: registration.guardian_email,
         subject: emailContent.subject,
         html: emailContent.html,
+        text: emailContent.text,
+        replyTo: YOUNG_EAGLES_PRIMARY_EMAIL.label,
         from: schoolSender(schoolName),
         kind: 'registration_confirmation_resend',
         registrationId: registration.id,
