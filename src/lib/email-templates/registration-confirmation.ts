@@ -252,6 +252,9 @@ export function generateRegistrationConfirmation(data: RegistrationConfirmationD
                   </tr>
                 </table>
                 <p style="margin: 14px 0 0; color: #555555; font-size: 14px; line-height: 1.5;">
+                  Your child's group goes by their age on the first day of the year.
+                </p>
+                <p style="margin: 8px 0 0; color: #555555; font-size: 14px; line-height: 1.5;">
                   Monthly fees are separate from the once-off registration fee.
                 </p>
               </div>
@@ -367,6 +370,7 @@ We check your payment within 1 to 2 working days. Once the registration is appro
 MONTHLY FEES
 ${monthlyFeeLines}
 ${YOUNG_EAGLES_AFTERCARE_FEE.label} (optional extra): ${formatYoungEaglesRandWithCents(YOUNG_EAGLES_AFTERCARE_FEE.amountRand)} per month
+Your child's group goes by their age on the first day of the year.
 Monthly fees are separate from the once-off registration fee.
 
 NEED HELP? Please quote your reference ${reference}.
