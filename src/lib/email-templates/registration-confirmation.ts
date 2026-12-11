@@ -1,11 +1,15 @@
 import {
   YOUNG_EAGLES_AFTERCARE_HOURS,
   YOUNG_EAGLES_BANKING,
+  YOUNG_EAGLES_FIRST_DAY_2027,
+  YOUNG_EAGLES_LATEST_PICKUP_BEFORE_AFTERCARE,
   YOUNG_EAGLES_MAPS_URL,
+  YOUNG_EAGLES_OFFICE_HOURS,
   YOUNG_EAGLES_OPERATING_DAYS,
   YOUNG_EAGLES_PHYSICAL_ADDRESS,
   YOUNG_EAGLES_PRIMARY_EMAIL,
   YOUNG_EAGLES_PRIMARY_PHONE,
+  YOUNG_EAGLES_REQUIRED_DOCUMENTS,
   YOUNG_EAGLES_SCHOOL_HOURS,
   YOUNG_EAGLES_WHATSAPP_URL,
 } from '@/lib/young-eagles-contact';
@@ -13,7 +17,10 @@ import {
   formatYoungEaglesRand,
   formatYoungEaglesRandWithCents,
   YOUNG_EAGLES_AFTERCARE_FEE,
+  YOUNG_EAGLES_EARLY_BIRD_END,
   YOUNG_EAGLES_MONTHLY_FEES,
+  YOUNG_EAGLES_MONTHLY_LATE_FEE_RAND,
+  YOUNG_EAGLES_PAYMENT_GROUPS,
   YOUNG_EAGLES_REGISTRATION_FEE_RAND,
 } from '@/lib/young-eagles-fees';
 
@@ -25,7 +32,11 @@ import {
  *
  * Layout notes: keeps the Young Eagles purple (#667eea → #764ba2). Every gradient has a solid
  * background-color first, because Outlook on Windows ignores gradients and would otherwise show
- * white text on white. The banking details sit inside step 1, and one reference is used everywhere.
+ * white text on white. The banking details sit inside step 1.
+ *
+ * References: the registration fee is paid with the child's name and surname, because a new family
+ * has no Young Eagles number yet. Monthly fees are paid with the child's surname and their Young
+ * Eagles number. The system code (REG-…) is kept for the upload link and as a fallback to quote.
  */
 
 interface RegistrationConfirmationData {
@@ -94,14 +105,16 @@ export function generateRegistrationConfirmation(data: RegistrationConfirmationD
   const studentName = escapeHtml(data.studentName);
   const schoolName = escapeHtml(data.schoolName);
 
-  // One reference everywhere: the one the parent pays with. The record id is only a fallback.
+  // The bank reference for the registration fee is the child's name and surname.
+  const bankReference = data.studentName.trim();
+  // The system code links the upload page to this registration. The record id is only a fallback.
   const reference = paymentReference || registrationId.slice(-12);
   const referenceHtml = escapeHtml(reference);
   const uploadUrl = `https://edusitepro.edudashpro.org.za/upload-payment?ref=${encodeURIComponent(
     paymentReference || registrationId,
   )}`;
   const whatsappUrl = `${YOUNG_EAGLES_WHATSAPP_URL}?text=${encodeURIComponent(
-    `Hi, I have a question about my registration (reference ${reference})`,
+    `Hi, I have a question about the registration for ${bankReference} (code ${reference})`,
   )}`;
 
   const feeWaived = registrationFee <= 0;
@@ -113,8 +126,11 @@ export function generateRegistrationConfirmation(data: RegistrationConfirmationD
   const feeHtml = feeWaived
     ? `<span style="color: #28a745; font-size: 26px; font-weight: bold;">No fee to pay</span><br><span style="color: #555555; font-size: 15px;">Your registration fee has been waived.</span>`
     : showDiscount
-      ? `<span style="color: #28a745; font-size: 26px; font-weight: bold;">${rand(registrationFee)}</span> <span style="text-decoration: line-through; color: #888888; font-size: 17px;">${rand(originalFee)}</span><br><span style="color: #155724; font-size: 15px;">Discount applied: you pay ${rand(registrationFee)} instead of ${rand(originalFee)}.</span>`
+      ? `<span style="color: #28a745; font-size: 26px; font-weight: bold;">${rand(registrationFee)}</span> <span style="text-decoration: line-through; color: #888888; font-size: 17px;">${rand(originalFee)}</span><br><span style="color: #155724; font-size: 15px;">Discount applied: you pay ${rand(registrationFee)} instead of ${rand(originalFee)}. The early-bird price is for families who register by ${YOUNG_EAGLES_EARLY_BIRD_END}.</span>`
       : `<span style="color: #333333; font-size: 26px; font-weight: bold;">${rand(registrationFee)}</span>`;
+
+  const [monthEndGroup, midMonthGroup] = YOUNG_EAGLES_PAYMENT_GROUPS;
+  const paymentGroupsSentence = `pay between the ${monthEndGroup.from} and the ${monthEndGroup.to}, or between the ${midMonthGroup.from} and the ${midMonthGroup.to}, whichever suits you`;
 
   const feeRows = YOUNG_EAGLES_MONTHLY_FEES.map(
     (tier) => `
@@ -179,8 +195,8 @@ export function generateRegistrationConfirmation(data: RegistrationConfirmationD
                 <p style="margin: 0 0 6px; color: #555555; font-size: 15px;"><strong>Registration Fee:</strong></p>
                 <p style="margin: 0 0 18px; line-height: 1.5;">${feeHtml}</p>
                 <p style="margin: 0 0 6px; color: #555555; font-size: 15px;"><strong>Your Payment Reference:</strong></p>
-                <p style="margin: 0 0 6px; color: ${PURPLE}; font-size: 20px; font-family: 'Courier New', monospace; font-weight: bold; word-break: break-all;">${referenceHtml}</p>
-                <p style="margin: 0; color: #555555; font-size: 14px; line-height: 1.5;">Please use this exact reference when you pay and whenever you contact us. It links your payment to ${studentName}.</p>
+                <p style="margin: 0 0 6px; color: ${PURPLE}; font-size: 20px; font-family: 'Courier New', monospace; font-weight: bold; word-break: break-word;">${studentName}</p>
+                <p style="margin: 0; color: #555555; font-size: 14px; line-height: 1.5;">Please use your child's name and surname as the reference when you pay. It links your payment to ${studentName}.</p>
               </div>
 
               <!-- Step 1: pay, with the banking details right here -->
@@ -188,20 +204,20 @@ export function generateRegistrationConfirmation(data: RegistrationConfirmationD
                 <div style="text-align: center;">${stepNumber(1, PURPLE)}</div>
                 <h3 style="margin: 0 0 10px; color: #333333; font-size: 19px; font-weight: 600; text-align: center;">Make Your Payment</h3>
                 <p style="margin: 0 0 16px; color: #555555; font-size: 16px; line-height: 1.6;">
-                  Transfer <strong style="color: #28a745;">${rand(registrationFee)}</strong> to this account, using your payment reference.
+                  Transfer <strong style="color: #28a745;">${rand(registrationFee)}</strong> to this account, with your child's name and surname as the reference.
                 </p>
                 <table role="presentation" style="width: 100%; border-collapse: collapse; background-color: #e8f5e9; border-radius: 8px; font-size: 15px;">
                   <tr><td style="padding: 10px 12px 4px; color: #2e7d32; font-weight: 600; width: 40%;">Bank</td><td style="padding: 10px 12px 4px; color: #333333;">${YOUNG_EAGLES_BANKING.bank}</td></tr>
                   <tr><td style="padding: 4px 12px; color: #2e7d32; font-weight: 600;">Account Name</td><td style="padding: 4px 12px; color: #333333;">${YOUNG_EAGLES_BANKING.accountName}</td></tr>
                   <tr><td style="padding: 4px 12px; color: #2e7d32; font-weight: 600;">Account Number</td><td style="padding: 4px 12px; color: #333333; font-family: 'Courier New', monospace;">${YOUNG_EAGLES_BANKING.accountNumber}</td></tr>
                   <tr><td style="padding: 4px 12px; color: #2e7d32; font-weight: 600;">Branch Code</td><td style="padding: 4px 12px; color: #333333; font-family: 'Courier New', monospace;">${YOUNG_EAGLES_BANKING.branchCode}</td></tr>
-                  <tr><td style="padding: 4px 12px 10px; color: #2e7d32; font-weight: 600;">Reference</td><td style="padding: 4px 12px 10px; color: #d32f2f; font-family: 'Courier New', monospace; font-weight: 700; word-break: break-all;">${referenceHtml}</td></tr>
+                  <tr><td style="padding: 4px 12px 10px; color: #2e7d32; font-weight: 600;">Reference</td><td style="padding: 4px 12px 10px; color: #d32f2f; font-family: 'Courier New', monospace; font-weight: 700; word-break: break-word;">${studentName}</td></tr>
                 </table>
                 <p style="margin: 14px 0 0; color: #555555; font-size: 14px; line-height: 1.5;">
                   ${YOUNG_EAGLES_BANKING.accountName} is the registered name of ${schoolName}'s bank account.
                 </p>
                 <p style="margin: 10px 0 0; color: #555555; font-size: 14px; line-height: 1.5;">
-                  Bank transfer (EFT) is free. Paying cash or with an ATM deposit adds a ${formatYoungEaglesRand(REGISTRATION_CASH_FEE_RAND)} fee, so you would pay ${rand(cashTotal)}.
+                  Bank transfer (EFT) is free. You can also pay cash at the school office, ${YOUNG_EAGLES_OPERATING_DAYS} ${YOUNG_EAGLES_OFFICE_HOURS}, or with an ATM deposit. Both add a ${formatYoungEaglesRand(REGISTRATION_CASH_FEE_RAND)} fee, so you would pay ${rand(cashTotal)}.
                 </p>
                 <p style="margin: 14px 0 0; background-color: #fff3e0; border-radius: 6px; padding: 12px; color: #7a3e00; font-size: 14px; line-height: 1.5;">
                   🔒 We will never change these banking details by email or WhatsApp. If anyone tells you they have changed, please call us on <a href="${YOUNG_EAGLES_PRIMARY_PHONE.href}" style="color: #7a3e00;">${YOUNG_EAGLES_PRIMARY_PHONE.label}</a> before you pay.
@@ -222,7 +238,7 @@ export function generateRegistrationConfirmation(data: RegistrationConfirmationD
                 ${stepNumber(3, '#ff9800')}
                 <h3 style="margin: 0 0 10px; color: #333333; font-size: 19px; font-weight: 600;">Upload Your Proof of Payment</h3>
                 <p style="margin: 0 0 18px; color: #555555; font-size: 16px; line-height: 1.6;">
-                  Tap the button to upload it. Your reference is filled in for you. We need this before we can approve the registration.
+                  Tap the button to upload it. Your registration code is filled in for you. We need this before we can approve the registration.
                 </p>
                 <a href="${uploadUrl}" style="${PURPLE_GRADIENT} display: inline-block; color: #ffffff; text-decoration: none; padding: 15px 28px; border-radius: 8px; font-weight: 700; font-size: 17px;">
                   📤 Upload Proof of Payment
@@ -234,7 +250,7 @@ export function generateRegistrationConfirmation(data: RegistrationConfirmationD
                 ${stepNumber(4, '#9c27b0')}
                 <h3 style="margin: 0 0 10px; color: #333333; font-size: 19px; font-weight: 600;">Wait for Approval</h3>
                 <p style="margin: 0; color: #555555; font-size: 16px; line-height: 1.6;">
-                  We check your payment within <strong>1 to 2 working days</strong>. Once the registration is approved, we email you how to sign in to the EduDash Pro parent app.
+                  We check your payment and review the registration within <strong>2 to 3 days</strong>. Once the registration is approved, we email you how to sign in to the EduDash Pro parent app, with your child's Young Eagles number.
                 </p>
               </div>
 
@@ -257,13 +273,34 @@ export function generateRegistrationConfirmation(data: RegistrationConfirmationD
                 <p style="margin: 8px 0 0; color: #555555; font-size: 14px; line-height: 1.5;">
                   Monthly fees are separate from the once-off registration fee.
                 </p>
+                <p style="margin: 14px 0 0; color: #333333; font-size: 15px; line-height: 1.6;">
+                  <strong>When to pay:</strong> ${paymentGroupsSentence}. Your last day is the ${monthEndGroup.lastDay} or the ${midMonthGroup.lastDay}, depending on your group, and a ${formatYoungEaglesRand(YOUNG_EAGLES_MONTHLY_LATE_FEE_RAND)} late fee applies after that.
+                </p>
+                <p style="margin: 10px 0 0; color: #333333; font-size: 15px; line-height: 1.6;">
+                  <strong>Reference for monthly fees:</strong> your child's surname and their Young Eagles number. We send you the number once the registration is approved.
+                </p>
+              </div>
+
+              <!-- Starting school -->
+              <div style="background-color: #fff8e1; border-radius: 8px; padding: 22px 18px; margin: 0 0 28px;">
+                <h3 style="margin: 0 0 12px; color: #7a4f00; font-size: 20px; font-weight: 600; text-align: center;">🎒 Starting School</h3>
+                <p style="margin: 0 0 10px; color: #333333; font-size: 16px; line-height: 1.6;">
+                  The first school day is <strong>${YOUNG_EAGLES_FIRST_DAY_2027}</strong>.
+                </p>
+                <p style="margin: 0 0 6px; color: #333333; font-size: 16px; line-height: 1.6;">Please have these documents ready for the school:</p>
+                <ul style="margin: 0 0 12px; padding-left: 22px; color: #333333; font-size: 16px; line-height: 1.6;">
+                  ${YOUNG_EAGLES_REQUIRED_DOCUMENTS.map((doc) => `<li>${doc.charAt(0).toUpperCase()}${doc.slice(1)}</li>`).join('')}
+                </ul>
+                <p style="margin: 0; color: #555555; font-size: 14px; line-height: 1.5;">
+                  The registration fee is non-refundable. To withdraw your child, please give us 30 days' notice. We can't accept withdrawals in term 4.
+                </p>
               </div>
 
               <!-- Support -->
               <div style="background-color: #e3f2fd; border-radius: 8px; padding: 22px 18px; margin: 0 0 28px; text-align: center;">
                 <h3 style="margin: 0 0 12px; color: #0d47a1; font-size: 20px; font-weight: 600;">💬 Need Help?</h3>
                 <p style="margin: 0 0 14px; color: #555555; font-size: 16px; line-height: 1.6;">
-                  Questions about paying, registering or uploading? Please quote your reference <strong style="font-family: 'Courier New', monospace; word-break: break-all;">${referenceHtml}</strong>.
+                  Questions about paying, registering or uploading? Please give your child's name and surname, or your registration code <strong style="font-family: 'Courier New', monospace; word-break: break-all;">${referenceHtml}</strong>.
                 </p>
                 <p style="margin: 0 0 10px; color: #555555; font-size: 16px;">
                   📧 <a href="${YOUNG_EAGLES_PRIMARY_EMAIL.href}" style="color: ${PURPLE}; text-decoration: none;">${YOUNG_EAGLES_PRIMARY_EMAIL.label}</a>
@@ -283,6 +320,7 @@ export function generateRegistrationConfirmation(data: RegistrationConfirmationD
                   ${YOUNG_EAGLES_OPERATING_DAYS}<br>
                   School day ${YOUNG_EAGLES_SCHOOL_HOURS}<br>
                   Aftercare ${YOUNG_EAGLES_AFTERCARE_HOURS}<br>
+                  Children collected after ${YOUNG_EAGLES_LATEST_PICKUP_BEFORE_AFTERCARE} join aftercare.<br>
                   ${YOUNG_EAGLES_PHYSICAL_ADDRESS}<br>
                   <a href="${YOUNG_EAGLES_MAPS_URL}" style="color: ${PURPLE};">Directions on Google Maps</a>
                 </p>
@@ -307,7 +345,7 @@ export function generateRegistrationConfirmation(data: RegistrationConfirmationD
                 © ${new Date().getFullYear()} ${schoolName} powered by EduDash Pro
               </p>
               <p style="margin: 0; color: #6c757d; font-size: 12px; line-height: 1.5;">
-                You're receiving this because a registration for ${studentName} was submitted on the ${schoolName} website. Payment reference: ${referenceHtml}. You can reply to this email to reach the school.
+                You're receiving this because a registration for ${studentName} was submitted on the ${schoolName} website. Registration code: ${referenceHtml}. You can reply to this email to reach the school.
               </p>
             </td>
           </tr>
@@ -340,11 +378,11 @@ REGISTRATION FEE: ${
     feeWaived
       ? 'No fee to pay (waived)'
       : showDiscount
-        ? `${rand(registrationFee)} (discount applied: you pay ${rand(registrationFee)} instead of ${rand(originalFee)})`
+        ? `${rand(registrationFee)} (discount applied: you pay ${rand(registrationFee)} instead of ${rand(originalFee)}. The early-bird price is for families who register by ${YOUNG_EAGLES_EARLY_BIRD_END}.)`
         : rand(registrationFee)
   }
-YOUR PAYMENT REFERENCE: ${reference}
-Please use this exact reference when you pay and whenever you contact us.
+YOUR PAYMENT REFERENCE: ${bankReference}
+Please use your child's name and surname as the reference when you pay.
 
 STEP 1: MAKE YOUR PAYMENT
 Transfer ${rand(registrationFee)} to:
@@ -352,10 +390,10 @@ Bank: ${YOUNG_EAGLES_BANKING.bank}
 Account name: ${YOUNG_EAGLES_BANKING.accountName}
 Account number: ${YOUNG_EAGLES_BANKING.accountNumber}
 Branch code: ${YOUNG_EAGLES_BANKING.branchCode}
-Reference: ${reference}
+Reference: ${bankReference}
 
 ${YOUNG_EAGLES_BANKING.accountName} is the registered name of ${data.schoolName}'s bank account.
-Bank transfer (EFT) is free. Paying cash or with an ATM deposit adds a ${formatYoungEaglesRand(REGISTRATION_CASH_FEE_RAND)} fee, so you would pay ${rand(cashTotal)}.
+Bank transfer (EFT) is free. You can also pay cash at the school office, ${YOUNG_EAGLES_OPERATING_DAYS} ${YOUNG_EAGLES_OFFICE_HOURS}, or with an ATM deposit. Both add a ${formatYoungEaglesRand(REGISTRATION_CASH_FEE_RAND)} fee, so you would pay ${rand(cashTotal)}.
 We will never change these banking details by email or WhatsApp. If anyone tells you they have changed, please call us on ${YOUNG_EAGLES_PRIMARY_PHONE.label} before you pay.
 
 STEP 2: SAVE YOUR PROOF OF PAYMENT
@@ -363,17 +401,26 @@ After paying, take a screenshot or save the bank's confirmation slip.
 
 STEP 3: UPLOAD YOUR PROOF OF PAYMENT
 ${uploadUrl}
+Your registration code (${reference}) is filled in for you.
 
 STEP 4: WAIT FOR APPROVAL
-We check your payment within 1 to 2 working days. Once the registration is approved, we email you how to sign in to the EduDash Pro parent app.
+We check your payment and review the registration within 2 to 3 days. Once the registration is approved, we email you how to sign in to the EduDash Pro parent app, with your child's Young Eagles number.
 
 MONTHLY FEES
 ${monthlyFeeLines}
 ${YOUNG_EAGLES_AFTERCARE_FEE.label} (optional extra): ${formatYoungEaglesRandWithCents(YOUNG_EAGLES_AFTERCARE_FEE.amountRand)} per month
 Your child's group goes by their age on the first day of the year.
 Monthly fees are separate from the once-off registration fee.
+When to pay: ${paymentGroupsSentence}. Your last day is the ${monthEndGroup.lastDay} or the ${midMonthGroup.lastDay}, depending on your group, and a ${formatYoungEaglesRand(YOUNG_EAGLES_MONTHLY_LATE_FEE_RAND)} late fee applies after that.
+Reference for monthly fees: your child's surname and their Young Eagles number. We send you the number once the registration is approved.
 
-NEED HELP? Please quote your reference ${reference}.
+STARTING SCHOOL
+The first school day is ${YOUNG_EAGLES_FIRST_DAY_2027}.
+Please have these documents ready for the school:
+${YOUNG_EAGLES_REQUIRED_DOCUMENTS.map((doc) => `- ${doc.charAt(0).toUpperCase()}${doc.slice(1)}`).join('\n')}
+The registration fee is non-refundable. To withdraw your child, please give us 30 days' notice. We can't accept withdrawals in term 4.
+
+NEED HELP? Please give your child's name and surname, or your registration code ${reference}.
 Email: ${YOUNG_EAGLES_PRIMARY_EMAIL.label}
 Phone: ${YOUNG_EAGLES_PRIMARY_PHONE.label}
 WhatsApp: ${whatsappUrl}
@@ -382,6 +429,7 @@ SCHOOL HOURS AND LOCATION
 ${YOUNG_EAGLES_OPERATING_DAYS}
 School day ${YOUNG_EAGLES_SCHOOL_HOURS}
 Aftercare ${YOUNG_EAGLES_AFTERCARE_HOURS}
+Children collected after ${YOUNG_EAGLES_LATEST_PICKUP_BEFORE_AFTERCARE} join aftercare.
 ${YOUNG_EAGLES_PHYSICAL_ADDRESS}
 Directions: ${YOUNG_EAGLES_MAPS_URL}
 
@@ -390,6 +438,7 @@ We look forward to welcoming ${data.studentName}!
 Best regards,
 ${data.schoolName} Admin Team
 
+Registration code: ${reference}
 © ${new Date().getFullYear()} ${data.schoolName} powered by EduDash Pro
   `.trim();
 

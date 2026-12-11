@@ -71,6 +71,34 @@ describe('generateRegistrationConfirmation', () => {
     expect(html).toContain('Please do not pay again');
   });
 
+  it("uses the child's name and surname as the bank reference", () => {
+    const { html, text } = generateRegistrationConfirmation(base);
+    expect(html).toContain(`>${base.studentName}</td>`);
+    expect(text).toContain(`Reference: ${base.studentName}`);
+    expect(text).toContain(`YOUR PAYMENT REFERENCE: ${base.studentName}`);
+  });
+
+  it('explains the two payment groups, the R100 late fee and the monthly reference', () => {
+    const { html, text } = generateRegistrationConfirmation(base);
+    for (const out of [html, text]) {
+      expect(out).toContain('between the 25th and the 7th');
+      expect(out).toContain('between the 15th and the 20th');
+      expect(out).toContain('the 8th or the 21st');
+      expect(out).toContain('R100 late fee');
+      expect(out).toContain("your child's surname and their Young Eagles number");
+      expect(out).not.toContain('5%');
+    }
+  });
+
+  it('gives the start date, review time and early-bird end date', () => {
+    const { html, text } = generateRegistrationConfirmation(base);
+    for (const out of [html, text]) {
+      expect(out).toContain('Monday 11 January 2027');
+      expect(out).toContain('2 to 3 days');
+      expect(out).toContain('register by 7 January 2027');
+    }
+  });
+
   it('shows the Young Eagles logo from a hosted https address with alt text', () => {
     const { html } = generateRegistrationConfirmation(base);
     expect(html).toContain(`src="${YOUNG_EAGLES_EMAIL_LOGO_URL}"`);
