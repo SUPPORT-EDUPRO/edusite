@@ -45,10 +45,7 @@ interface RegistrationConfirmationData {
 /** Cash and ATM deposits carry a bank handling fee that the school passes on. */
 export const REGISTRATION_CASH_FEE_RAND = 20;
 
-/**
- * Age bands as parents should read them. The months come from AGE_GROUPS_CONFIG.md
- * (0–11, 12–35 and 36–71 months), so no age falls into two bands or into none.
- */
+/** Age bands as the school words them, matching the EduDash Pro fee settings. */
 const MONTHLY_FEE_AGE_LABELS: Record<string, string> = {
   baby: '6 to 12 months',
   toddler: '1 to 3 years',
