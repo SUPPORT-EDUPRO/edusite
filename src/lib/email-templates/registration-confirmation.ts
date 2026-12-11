@@ -50,9 +50,9 @@ export const REGISTRATION_CASH_FEE_RAND = 20;
  * (0–11, 12–35 and 36–71 months), so no age falls into two bands or into none.
  */
 const MONTHLY_FEE_AGE_LABELS: Record<string, string> = {
-  baby: '6 to 11 months',
-  toddler: '1 to 2 years (12 to 35 months)',
-  preschool: '3 to 5 years (36 to 71 months)',
+  baby: '6 to 12 months',
+  toddler: '1 to 3 years',
+  preschool: '4 to 6 years',
 };
 
 const PURPLE = '#667eea';
