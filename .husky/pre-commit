@@ -1,2 +1,17 @@
-# Temporarily disabled to allow commits with pre-existing lint errors
+# Block commits that add something that looks like a live secret.
+# (lint-staged stays off for now: it was disabled because of pre-existing lint errors.)
 # npx lint-staged
+
+added=$(git diff --cached -U0 --diff-filter=ACM | grep -E '^\+' | grep -vE '^\+\+\+')
+
+if printf '%s\n' "$added" | grep -qE 're_[A-Za-z0-9]{8,}_[A-Za-z0-9]{16,}'; then
+  echo "Commit blocked: staged changes contain what looks like a Resend API key."
+  echo "Put keys in .env.local (ignored by git) or in Vercel / Supabase secrets instead."
+  exit 1
+fi
+
+if printf '%s\n' "$added" | grep -qE 'eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}'; then
+  echo "Commit blocked: staged changes contain what looks like a JWT (for example a Supabase key)."
+  echo "Put keys in .env.local (ignored by git) or in Vercel / Supabase secrets instead."
+  exit 1
+fi

@@ -7,6 +7,36 @@ on:
     branches: [main]
 
 jobs:
+  secret-scan:
+    name: Secret Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install gitleaks
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.18.4/gitleaks_8.18.4_linux_x64.tar.gz \
+            | tar -xz -C /usr/local/bin gitleaks
+
+      # Scans only the commits this push or pull request adds, so old history
+      # (including the already-revoked Resend key) does not fail every run.
+      - name: Scan new commits for secrets
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          BASE="${PR_BASE:-$PUSH_BEFORE}"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            RANGE="HEAD~1..HEAD"
+          else
+            RANGE="$BASE..HEAD"
+          fi
+          echo "Scanning $RANGE"
+          gitleaks detect --source . --redact --verbose --log-opts="$RANGE"
+
   lint-and-typecheck:
     name: Lint & Type Check
     runs-on: ubuntu-latest
