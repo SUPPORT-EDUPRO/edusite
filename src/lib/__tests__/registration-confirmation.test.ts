@@ -1,4 +1,7 @@
-import { generateRegistrationConfirmation } from '@/lib/email-templates/registration-confirmation';
+import {
+  generateRegistrationConfirmation,
+  YOUNG_EAGLES_EMAIL_LOGO_URL,
+} from '@/lib/email-templates/registration-confirmation';
 import { YOUNG_EAGLES_BANKING } from '@/lib/young-eagles-contact';
 
 const base = {
@@ -66,5 +69,12 @@ describe('generateRegistrationConfirmation', () => {
   it('tells the family not to pay again when proof is already in', () => {
     const { html } = generateRegistrationConfirmation({ ...base, proofReceived: true });
     expect(html).toContain('Please do not pay again');
+  });
+
+  it('shows the Young Eagles logo from a hosted https address with alt text', () => {
+    const { html } = generateRegistrationConfirmation(base);
+    expect(html).toContain(`src="${YOUNG_EAGLES_EMAIL_LOGO_URL}"`);
+    expect(YOUNG_EAGLES_EMAIL_LOGO_URL.startsWith('https://')).toBe(true);
+    expect(html).toContain('alt="Young Eagles Home Care Centre logo"');
   });
 });

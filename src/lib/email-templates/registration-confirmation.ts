@@ -56,6 +56,9 @@ const MONTHLY_FEE_AGE_LABELS: Record<string, string> = {
 };
 
 const PURPLE = '#667eea';
+/** The Young Eagles logo, served from the site's public folder so mail apps can load it. */
+export const YOUNG_EAGLES_EMAIL_LOGO_URL =
+  'https://edusitepro.edudashpro.org.za/images/schools/young-eagles-logo.png';
 const PURPLE_GRADIENT = `background-color: ${PURPLE}; background-image: linear-gradient(135deg, #667eea 0%, #764ba2 100%);`;
 
 /** Names and the school come from the public form, so they are escaped before going into HTML. */
@@ -140,7 +143,8 @@ export function generateRegistrationConfirmation(data: RegistrationConfirmationD
 
           <!-- Header -->
           <tr>
-            <td style="${PURPLE_GRADIENT} padding: 36px 24px; text-align: center;">
+            <td style="${PURPLE_GRADIENT} padding: 28px 24px 36px; text-align: center;">
+              <img src="${YOUNG_EAGLES_EMAIL_LOGO_URL}" width="96" height="96" alt="Young Eagles Home Care Centre logo" style="display: block; margin: 0 auto 16px; width: 96px; height: 96px; border: 0; border-radius: 50%; background-color: #ffffff; color: #ffffff; font-size: 13px;">
               <h1 style="margin: 0; color: #ffffff; font-size: 28px; line-height: 1.25; font-weight: 700;">Registration Received!</h1>
               <p style="margin: 12px 0 0; color: #ffffff; font-size: 18px;">Thank you for choosing ${schoolName}</p>
             </td>
