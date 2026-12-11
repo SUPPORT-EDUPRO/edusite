@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { schoolSender, sendTransactionalEmail } from '@/lib/email/transactional';
 import { generateRegistrationConfirmation } from '@/lib/email-templates/registration-confirmation';
-import { YOUNG_EAGLES_PRIMARY_EMAIL } from '@/lib/young-eagles-contact';
 import {
   assertCanManageSchool,
   registrationAuthErrorResponse,
   requireRegistrationStaff,
 } from '@/lib/registration-staff-auth';
 import { getServiceRoleClient } from '@/lib/supabase';
+import { YOUNG_EAGLES_PRIMARY_EMAIL } from '@/lib/young-eagles-contact';
 
 /**
  * POST /api/registrations/resend-email

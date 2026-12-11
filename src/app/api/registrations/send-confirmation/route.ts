@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { sendTransactionalEmail } from '@/lib/email/transactional';
 import { generateRegistrationConfirmation } from '@/lib/email-templates/registration-confirmation';
-import { YOUNG_EAGLES_PRIMARY_EMAIL } from '@/lib/young-eagles-contact';
 import { getServiceRoleClient } from '@/lib/supabase';
+import { YOUNG_EAGLES_PRIMARY_EMAIL } from '@/lib/young-eagles-contact';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** A confirmation can only be requested shortly after the application was saved. */
