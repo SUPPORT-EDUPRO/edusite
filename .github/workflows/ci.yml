@@ -1,5 +1,8 @@
 name: CI
 
+env:
+  TZ: Africa/Johannesburg
+
 on:
   push:
     branches: [main, chore/production-ready]
@@ -105,4 +108,4 @@ jobs:
         run: npm ci
 
       - name: Run tests
-        run: npm run test || echo "No tests configured yet"
+        run: npm run test

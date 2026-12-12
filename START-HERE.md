@@ -1,5 +1,7 @@
 # Start here
 
+**The main rule:** nothing merges into `main` unless the pull request's checks pass and the Director has reviewed it. Only the Director merges, using a merge commit.
+
 This repository is part of the Axon company, run from Axon Bridge. Before you change or suggest anything here:
 
 1. Read `START-HERE.md` in the Axon Bridge repository (`axon-control-ops/axon-bridge`). In short: `main` belongs to the Director alone; work on a branch and open a draft pull request; live sites, app releases, real people's data, secrets and spending money all need the Director's own words first.
