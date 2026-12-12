@@ -36,7 +36,7 @@ interface RegistrationsListProps {
   organizationId: string;
 }
 
-export default function RegistrationsList({ registrations, organizationId }: RegistrationsListProps) {
+export default function RegistrationsList({ registrations, organizationId: _organizationId }: RegistrationsListProps) {
   const router = useRouter();
   const [processing, setProcessing] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');

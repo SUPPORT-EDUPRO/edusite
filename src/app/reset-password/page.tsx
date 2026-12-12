@@ -202,7 +202,7 @@ export default function ResetPasswordPage() {
               {resendSuccess && (
                 <div style={{ padding: 12, background: "rgba(34, 197, 94, 0.2)", border: "1px solid rgba(34, 197, 94, 0.4)", borderRadius: 8, marginTop: 16 }}>
                   <p style={{ color: "#86efac", fontSize: 14, margin: 0 }}>
-                    ✉️ Check your email! We've sent a new password reset link to <strong>{userEmail}</strong>
+                    ✉️ Check your email! We&apos;ve sent a new password reset link to <strong>{userEmail}</strong>
                   </p>
                 </div>
               )}

@@ -25,7 +25,7 @@ export function generateParentWelcomeEmail(data: WelcomeEmailData): { subject: s
     studentId,
     schoolName,
     androidAppUrl,
-    iosAppUrl,
+    iosAppUrl: _iosAppUrl,
   } = data;
 
   const subject = `🎉 Welcome to EduDash Pro - Your Account is Ready!`;

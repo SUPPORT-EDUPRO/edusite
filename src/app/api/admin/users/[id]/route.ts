@@ -144,7 +144,7 @@ export async function DELETE(
             deletionLog.push(`✓ Deleted ${data.length} record(s) from ${tableName}`);
           }
         }
-      } catch (error) {
+      } catch {
         // Table might not exist, that's ok
         console.debug(`Table ${tableName} not found or no records (this is ok)`);
       }
@@ -270,7 +270,7 @@ export async function GET(
         .or(`guardian_email.eq.${profile.email},user_id.eq.${userId}`);
       
       relatedRecords.registration_requests = regs?.length || 0;
-    } catch (error) {
+    } catch {
       relatedRecords.registration_requests = 0;
     }
 
@@ -290,7 +290,7 @@ export async function GET(
           .eq('user_id', userId);
         
         relatedRecords[tableName] = data?.length || 0;
-      } catch (error) {
+      } catch {
         // Table doesn't exist
       }
     }

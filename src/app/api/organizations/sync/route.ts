@@ -127,7 +127,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Step 2: Check if user exists in auth.users
-    const { data: authUser, error: authError } = await supabase.auth.admin.listUsers();
+    const { data: authUser } = await supabase.auth.admin.listUsers();
     
     const userExists = authUser?.users?.find((u) => u.email === admin_email);
 

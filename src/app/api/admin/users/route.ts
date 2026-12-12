@@ -4,7 +4,7 @@ import { forbiddenResponse,verifySuperAdmin } from '@/lib/auth-helpers';
 import { getServiceRoleClient } from '@/lib/supabase';
 
 // GET - Fetch all admin users
-export async function GET(req: NextRequest) {
+export async function GET(_req: NextRequest) {
   const superAdmin = await verifySuperAdmin();
   if (!superAdmin) {
     return forbiddenResponse('SuperAdmin access required');
