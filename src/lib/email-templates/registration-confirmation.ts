@@ -124,7 +124,7 @@ export function generateRegistrationConfirmation(data: RegistrationConfirmationD
   const subject = `Registration received for ${data.studentName}: next steps`;
 
   const feeHtml = feeWaived
-    ? `<span style="color: #28a745; font-size: 26px; font-weight: bold;">No fee to pay</span><br><span style="color: #555555; font-size: 15px;">Your registration fee has been waived.</span>`
+    ? `<span style="color: #28a745; font-size: 26px; font-weight: bold;">FEE WAIVED</span><br><span style="color: #555555; font-size: 15px;">${rand(0)}. Your registration fee has been waived, so there is nothing to pay.</span>`
     : showDiscount
       ? `<span style="color: #28a745; font-size: 26px; font-weight: bold;">${rand(registrationFee)}</span> <span style="text-decoration: line-through; color: #888888; font-size: 17px;">${rand(originalFee)}</span><br><span style="color: #155724; font-size: 15px;">Discount applied: you pay ${rand(registrationFee)} instead of ${rand(originalFee)}. The early-bird price is for families who register by ${YOUNG_EAGLES_EARLY_BIRD_END}.</span>`
       : `<span style="color: #333333; font-size: 26px; font-weight: bold;">${rand(registrationFee)}</span>`;
@@ -187,18 +187,30 @@ export function generateRegistrationConfirmation(data: RegistrationConfirmationD
               <!-- To Complete Registration -->
               <div style="${PURPLE_GRADIENT} border-radius: 8px; padding: 22px 18px; margin: 28px 0; text-align: center;">
                 <h2 style="margin: 0 0 8px; color: #ffffff; font-size: 22px; font-weight: 700;">📋 To Complete Your Registration</h2>
-                <p style="margin: 0; color: #ffffff; font-size: 16px;">Follow the steps below to finalise your application</p>
+                <p style="margin: 0; color: #ffffff; font-size: 16px;">${
+                  feeWaived
+                    ? 'There is nothing to pay. Here is what happens next.'
+                    : 'Follow the steps below to finalise your application'
+                }</p>
               </div>
 
               <!-- Fee and reference -->
               <div style="background-color: #f8f9fa; border-radius: 8px; padding: 20px 18px; margin: 0 0 28px;">
                 <p style="margin: 0 0 6px; color: #555555; font-size: 15px;"><strong>Registration Fee:</strong></p>
                 <p style="margin: 0 0 18px; line-height: 1.5;">${feeHtml}</p>
-                <p style="margin: 0 0 6px; color: #555555; font-size: 15px;"><strong>Your Payment Reference:</strong></p>
+                ${
+                  feeWaived
+                    ? ''
+                    : `<p style="margin: 0 0 6px; color: #555555; font-size: 15px;"><strong>Your Payment Reference:</strong></p>
                 <p style="margin: 0 0 6px; color: ${PURPLE}; font-size: 20px; font-family: 'Courier New', monospace; font-weight: bold; word-break: break-word;">${studentName}</p>
-                <p style="margin: 0; color: #555555; font-size: 14px; line-height: 1.5;">Please use your child's name and surname as the reference when you pay. It links your payment to ${studentName}.</p>
+                <p style="margin: 0; color: #555555; font-size: 14px; line-height: 1.5;">Please use your child's name and surname as the reference when you pay. It links your payment to ${studentName}.</p>`
+                }
               </div>
 
+              ${
+                feeWaived
+                  ? ''
+                  : `
               <!-- Step 1: pay, with the banking details right here -->
               <div style="background-color: #f8f9fa; border-top: 5px solid ${PURPLE}; padding: 22px 18px; border-radius: 8px; margin-bottom: 18px;">
                 <div style="text-align: center;">${stepNumber(1, PURPLE)}</div>
@@ -245,12 +257,15 @@ export function generateRegistrationConfirmation(data: RegistrationConfirmationD
                 </a>
               </div>
 
+              `
+              }
+
               <!-- Step 4 -->
               <div style="background-color: #f8f9fa; border-top: 5px solid #9c27b0; padding: 22px 18px; border-radius: 8px; margin-bottom: 28px; text-align: center;">
-                ${stepNumber(4, '#9c27b0')}
+                ${feeWaived ? '' : stepNumber(4, '#9c27b0')}
                 <h3 style="margin: 0 0 10px; color: #333333; font-size: 19px; font-weight: 600;">Wait for Approval</h3>
                 <p style="margin: 0; color: #555555; font-size: 16px; line-height: 1.6;">
-                  We check your payment and review the registration within <strong>2 to 3 days</strong>. Once the registration is approved, we email you how to sign in to the EduDash Pro parent app, with your child's Young Eagles number.
+                  We ${feeWaived ? 'review' : 'check your payment and review'} the registration within <strong>2 to 3 days</strong>. Once the registration is approved, we email you how to sign in to the EduDash Pro parent app, with your child's Young Eagles number.
                 </p>
               </div>
 
@@ -376,12 +391,15 @@ We've received your registration for ${data.studentName} at ${data.schoolName}. 
 ${proofReceived ? '\nWe already have your proof of payment. Please do not pay again.\n' : ''}
 REGISTRATION FEE: ${
     feeWaived
-      ? 'No fee to pay (waived)'
+      ? `FEE WAIVED (${rand(0)}). There is nothing to pay.`
       : showDiscount
         ? `${rand(registrationFee)} (discount applied: you pay ${rand(registrationFee)} instead of ${rand(originalFee)}. The early-bird price is for families who register by ${YOUNG_EAGLES_EARLY_BIRD_END}.)`
         : rand(registrationFee)
   }
-YOUR PAYMENT REFERENCE: ${bankReference}
+${
+  feeWaived
+    ? ''
+    : `YOUR PAYMENT REFERENCE: ${bankReference}
 Please use your child's name and surname as the reference when you pay.
 
 STEP 1: MAKE YOUR PAYMENT
@@ -403,8 +421,9 @@ STEP 3: UPLOAD YOUR PROOF OF PAYMENT
 ${uploadUrl}
 Your registration code (${reference}) is filled in for you.
 
-STEP 4: WAIT FOR APPROVAL
-We check your payment and review the registration within 2 to 3 days. Once the registration is approved, we email you how to sign in to the EduDash Pro parent app, with your child's Young Eagles number.
+`
+}${feeWaived ? 'WHAT HAPPENS NEXT' : 'STEP 4: WAIT FOR APPROVAL'}
+We ${feeWaived ? 'review' : 'check your payment and review'} the registration within 2 to 3 days. Once the registration is approved, we email you how to sign in to the EduDash Pro parent app, with your child's Young Eagles number.
 
 MONTHLY FEES
 ${monthlyFeeLines}

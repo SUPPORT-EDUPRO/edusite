@@ -44,7 +44,8 @@ describe('generateRegistrationConfirmation', () => {
   it('gives every gradient a solid colour for mail apps that ignore gradients', () => {
     const { html } = generateRegistrationConfirmation(base);
     const gradients = html.match(/linear-gradient/g) ?? [];
-    const solids = html.match(/background-color: #667eea; background-image: linear-gradient/g) ?? [];
+    const solids =
+      html.match(/background-color: #667eea; background-image: linear-gradient/g) ?? [];
     expect(gradients.length).toBeGreaterThan(0);
     expect(solids.length).toBe(gradients.length);
   });
@@ -104,5 +105,35 @@ describe('generateRegistrationConfirmation', () => {
     expect(html).toContain(`src="${YOUNG_EAGLES_EMAIL_LOGO_URL}"`);
     expect(YOUNG_EAGLES_EMAIL_LOGO_URL.startsWith('https://')).toBe(true);
     expect(html).toContain('alt="Young Eagles Home Care Centre logo"');
+  });
+
+  it('shows a waived fee as R0.00 with no payment steps or cash handling fee', () => {
+    const { html, text } = generateRegistrationConfirmation({
+      ...base,
+      registrationFee: 0,
+      discountApplied: true,
+      originalFee: 400,
+    });
+    for (const out of [html, text]) {
+      expect(out).toContain('FEE WAIVED');
+      expect(out).toContain('R0.00');
+      expect(out).not.toMatch(/make your payment/i);
+      expect(out).not.toContain('R20.00');
+      expect(out).not.toContain(YOUNG_EAGLES_BANKING.accountNumber);
+      expect(out).toContain('2 to 3 days');
+    }
+  });
+
+  it('still shows the cash and ATM handling fee when there is a fee to pay', () => {
+    const { html, text } = generateRegistrationConfirmation({
+      ...base,
+      discountApplied: false,
+      registrationFee: 400,
+      originalFee: 400,
+    });
+    for (const out of [html, text]) {
+      expect(out).toMatch(/make your payment/i);
+      expect(out).toContain('so you would pay R420.00');
+    }
   });
 });
