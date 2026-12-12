@@ -259,7 +259,7 @@ export default function OrganizationSettings({ organizationId }: { organizationI
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold text-gray-900">Organization Settings</h1>
-        <p className="text-gray-600 mt-1">Manage your school's information and configuration</p>
+        <p className="text-gray-600 mt-1">Manage your school&apos;s information and configuration</p>
       </div>
 
       {message && (
@@ -795,7 +795,7 @@ export default function OrganizationSettings({ organizationId }: { organizationI
 
           {fees.length === 0 && (
             <p className="text-center text-gray-500 py-8">
-              No fees configured yet. Click "Add Fee" to create one.
+              No fees configured yet. Click &quot;Add Fee&quot; to create one.
             </p>
           )}
         </div>

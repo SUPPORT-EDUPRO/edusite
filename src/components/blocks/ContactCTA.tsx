@@ -167,7 +167,7 @@ export default function ContactCTA({
                 <div className="py-8 text-center">
                   <div className="mb-4 text-5xl">✓</div>
                   <h3 className="mb-2 text-xl font-semibold text-green-600 dark:text-green-400">Message Sent!</h3>
-                  <p className="text-stone-600 dark:text-stone-400">We'll get back to you soon.</p>
+                  <p className="text-stone-600 dark:text-stone-400">We&apos;ll get back to you soon.</p>
                 </div>
               ) : (
                 <>

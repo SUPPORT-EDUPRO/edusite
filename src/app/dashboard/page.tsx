@@ -126,7 +126,7 @@ export default async function TenantDashboard() {
       <div className="rounded-lg bg-gradient-to-r from-amber-600 to-amber-700 p-6 sm:p-8 text-white">
         <h2 className="mb-2 text-xl sm:text-2xl font-bold">Welcome back!</h2>
         <p className="text-sm sm:text-base text-amber-100">
-          Manage your school's website, review student registrations, and track your online presence.
+          Manage your school&apos;s website, review student registrations, and track your online presence.
         </p>
         {organization?.name && (
           <p className="mt-3 text-sm font-semibold">{organization.name}</p>

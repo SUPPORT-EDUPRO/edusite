@@ -43,7 +43,7 @@ export default async function DashboardLayout({
         <div className="bg-white p-8 rounded-lg shadow-lg max-w-md">
           <h1 className="text-2xl font-bold text-red-600 mb-4">Access Denied</h1>
           <p className="text-gray-600 mb-4">
-            You don't have access to this dashboard. Only school administrators and principals can access this area.
+            You don&apos;t have access to this dashboard. Only school administrators and principals can access this area.
           </p>
           <div className="space-y-2">
             <p className="text-sm text-gray-500">Your role: <strong>{profile?.role || 'none'}</strong></p>
@@ -66,7 +66,7 @@ export default async function DashboardLayout({
         <div className="bg-white p-8 rounded-lg shadow-lg max-w-md">
           <h1 className="text-2xl font-bold text-red-600 mb-4">Access Denied</h1>
           <p className="text-gray-600 mb-4">
-            You don't have access to this organization's dashboard.
+            You don&apos;t have access to this organization&apos;s dashboard.
           </p>
           <div className="space-y-2">
             <p className="text-sm text-gray-500">Your organization: <strong>{profile?.organization_id || 'none'}</strong></p>
