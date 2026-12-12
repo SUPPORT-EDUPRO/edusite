@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Check, X, Eye, Search, Filter, Clock, CheckCircle, XCircle, ShieldCheck } from 'lucide-react';
+import { Check, CheckCircle, Clock, Eye, Filter, Search, ShieldCheck,X, XCircle } from 'lucide-react';
 import Link from 'next/link';
+import { useEffect,useState } from 'react';
 
 import AdminLayout from '@/components/admin/AdminLayout';
-import { getServiceRoleClient } from '@/lib/supabase';
+import { adminApi } from '@/lib/admin-api-client';
 
 interface Registration {
   id: string;
@@ -43,30 +43,15 @@ export default function RegistrationsPage() {
 
   useEffect(() => {
     fetchRegistrations();
-  }, [filter]);
+  }, []);
 
+  // Fetch every registration once; the status tabs below filter the already
+  // loaded list instead of re-fetching, so the stat cards always reflect the
+  // organization's true counts rather than whichever tab is active.
   const fetchRegistrations = async () => {
     setLoading(true);
     try {
-      const supabase = getServiceRoleClient();
-      
-      let query = supabase
-        .from('registration_requests')
-        .select(`
-          *,
-          organizations (
-            name
-          )
-        `)
-        .order('created_at', { ascending: false });
-
-      if (filter !== 'all') {
-        query = query.eq('status', filter);
-      }
-
-      const { data, error } = await query;
-
-      if (error) throw error;
+      const { data } = await adminApi<{ data: Registration[] }>('/api/registrations?status=all');
       setRegistrations(data || []);
     } catch (error) {
       console.error('Error fetching registrations:', error);
@@ -111,18 +96,7 @@ export default function RegistrationsPage() {
 
     setProcessing(registrationId);
     try {
-      const supabase = getServiceRoleClient();
-      
-      const { error } = await supabase
-        .from('registration_requests')
-        .update({
-          status: 'rejected',
-          rejection_reason: reason,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', registrationId);
-
-      if (error) throw error;
+      await adminApi('/api/registrations/reject', 'POST', { registrationId, reason });
 
       alert('✅ Registration rejected');
       fetchRegistrations();
@@ -168,6 +142,7 @@ export default function RegistrationsPage() {
   };
 
   const filteredRegistrations = registrations.filter((reg) => {
+    if (filter !== 'all' && reg.status !== filter) return false;
     const searchLower = searchTerm.toLowerCase();
     return (
       reg.student_first_name.toLowerCase().includes(searchLower) ||
@@ -334,7 +309,7 @@ export default function RegistrationsPage() {
                         </div>
                         {reg.discount_amount && reg.discount_amount > 0 && (
                           <div className="text-xs text-green-600">
-                            {reg.discount_amount}% off
+                            R{reg.discount_amount} off
                           </div>
                         )}
                       </td>

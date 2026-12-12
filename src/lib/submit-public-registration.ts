@@ -1,9 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import {
-  loadActiveRegistrationCampaign,
-  loadSiblingRegistrationCampaign,
-} from '@/lib/load-registration-campaign';
+import { loadSiblingRegistrationCampaign } from '@/lib/load-registration-campaign';
 import {
   persistYoungEagles2027Registration,
   type PersistYoungEagles2027Result,
@@ -15,6 +12,7 @@ import {
   validateYoungEagles2027Step,
   type YoungEagles2027RegistrationState,
 } from '@/lib/young-eagles-2027-registration';
+import { loadActiveYoungEaglesEarlybirdCampaign } from '@/lib/young-eagles-earlybird-offer';
 import { YOUNG_EAGLES_ORGANIZATION_ID } from '@/lib/young-eagles-registration';
 
 type ServerClient = Pick<SupabaseClient, 'from'>;
@@ -157,7 +155,7 @@ export async function submitYoungEagles2027Application(
   if (dobMessage) throw new RegistrationInputError(dobMessage);
 
   const [activeCampaign, siblingCampaign] = await Promise.all([
-    loadActiveRegistrationCampaign(client, YOUNG_EAGLES_ORGANIZATION_ID),
+    loadActiveYoungEaglesEarlybirdCampaign(client),
     loadSiblingRegistrationCampaign(client, YOUNG_EAGLES_ORGANIZATION_ID),
   ]);
   const campaign = resolveDisplayedRegistrationCampaign({

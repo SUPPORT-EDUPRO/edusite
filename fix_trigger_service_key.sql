@@ -1,10 +1,21 @@
--- Update trigger function to use hardcoded service role key
+-- Update trigger function to read its service role key from Supabase Vault.
 CREATE OR REPLACE FUNCTION notify_registration_submission()
 RETURNS TRIGGER AS $$
 DECLARE
-  webhook_url TEXT := 'https://bppuzibjlxgfwrujzfsz.supabase.co/functions/v1/sync-registration-to-edudash'\;
-  service_key TEXT := 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJwcHV6aWJqbHhnZndydWp6ZnN6Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1Mzc0MzczMCwiZXhwIjoyMDY5MzE5NzMwfQ.5zPPaAo1Jj5-SknVMDwvo1DBCXhmS60obAEckJV7o1I';
+  webhook_url TEXT := 'https://bppuzibjlxgfwrujzfsz.supabase.co/functions/v1/sync-registration-to-edudash';
+  service_key TEXT;
 BEGIN
+  SELECT decrypted_secret
+    INTO service_key
+    FROM vault.decrypted_secrets
+   WHERE name = 'service_role_key'
+   LIMIT 1;
+
+  IF service_key IS NULL THEN
+    RAISE WARNING 'Service role key not found in vault';
+    RETURN NEW;
+  END IF;
+
   PERFORM
     net.http_post(
       url := webhook_url,

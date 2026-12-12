@@ -12,6 +12,9 @@ describe('registration follow-up experience', () => {
       <SubmittedConfirmation
         registration={{
           id: 'registration-1',
+          organizationId: 'ba79097c-1b93-4b48-bcbe-df73878ab4d1',
+          campaignId: null,
+          academicYear: '2027',
           paymentReference: 'REG-2027-1792000000000-ABCDE',
           registrationFeeAmount: 400,
           discountAmount: 0,

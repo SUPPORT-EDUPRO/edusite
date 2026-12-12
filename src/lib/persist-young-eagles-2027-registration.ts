@@ -22,6 +22,9 @@ export interface PersistYoungEagles2027Input {
 
 export interface PersistYoungEagles2027Result {
   id: string;
+  organizationId: string;
+  campaignId: string | null;
+  academicYear: string;
   paymentReference: string;
   registrationFeeAmount: number;
   discountAmount: number;
@@ -147,11 +150,26 @@ export async function persistYoungEagles2027Registration(
     .select('id')
     .single();
   if (error || !data?.id) {
-    throw new Error(error?.message || 'Failed to submit registration. Please try again.');
+    if (error?.code === '23505' && error.message?.includes('duplicate_guard')) {
+      throw new Error(
+        `A registration for ${row.student_first_name} ${row.student_last_name} already exists. Please contact the school if you need to update information.`,
+      );
+    }
+    const saveError = new Error(error?.message || 'Failed to submit registration. Please try again.');
+    // Keep the Postgres diagnostics so the route can log them server-side.
+    Object.assign(saveError, {
+      pgCode: error?.code,
+      pgDetails: error?.details,
+      pgHint: error?.hint,
+    });
+    throw saveError;
   }
 
   return {
     id: data.id,
+    organizationId: row.organization_id,
+    campaignId: persistFields.campaign_applied,
+    academicYear: row.academic_year,
     paymentReference,
     registrationFeeAmount: persistFields.registration_fee_amount,
     discountAmount: persistFields.discount_amount,

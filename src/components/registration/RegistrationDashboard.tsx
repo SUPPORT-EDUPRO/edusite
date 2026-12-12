@@ -16,7 +16,9 @@ import {
 import { useEffect,useState } from 'react';
 
 import { CURRENT_ACADEMIC_YEAR } from '@/lib/academic-year';
-import { supabase } from '@/lib/supabase';
+import { createClient } from '@/lib/supabase-browser';
+
+const supabase = createClient();
 
 interface RegistrationRequest {
   id: string;
@@ -160,7 +162,7 @@ export function RegistrationDashboard({ organizationId }: RegistrationDashboardP
   });
 
   const statusCounts = {
-    all: requests.length,
+    all: requests.filter(r => r.status !== 'rejected').length,
     pending: requests.filter(r => r.status === 'pending').length,
     approved: requests.filter(r => r.status === 'approved').length,
     rejected: requests.filter(r => r.status === 'rejected').length,

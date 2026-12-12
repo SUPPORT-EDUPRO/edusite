@@ -1,0 +1,8 @@
+-- Compatibility marker only.
+--
+-- An earlier draft duplicated the DashPro-synced counter columns now defined,
+-- constrained, and documented by
+-- 20261207100100_tenant_campaign_redemption_counters.sql. Keep this timestamp
+-- reserved so any development database that recorded it remains ordered, but
+-- leave schema ownership to 20261207100100 and forward cleanup to 20261207100200.
+-- EduSitePro must not derive or mutate these counters locally.

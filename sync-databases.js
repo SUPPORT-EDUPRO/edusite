@@ -11,12 +11,17 @@
 const { createClient } = require('@supabase/supabase-js');
 
 // EduDashPro Database
-const edudashUrl = 'https://lvvvjywrmpcqrpvuptdi.supabase.co';
-const edudashKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2dnZqeXdybXBjcXJwdnVwdGRpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMwMzc4MzgsImV4cCI6MjA2ODYxMzgzOH0.mjXejyRHPzEJfMlhW46TlYI0qw9mtoSRJZhGsCkuvd8';
+const edudashUrl = process.env.EDUDASH_SUPABASE_URL || 'https://lvvvjywrmpcqrpvuptdi.supabase.co';
+const edudashKey = process.env.EDUDASH_SUPABASE_ANON_KEY;
 
 // EduSitePro Database
-const edusiteUrl = 'https://bppuzibjlxgfwrujzfsz.supabase.co';
-const edusiteKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJwcHV6aWJqbHhnZndydWp6ZnN6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTM3NDM3MzAsImV4cCI6MjA2OTMxOTczMH0.LcoKy-VzT6nKLPjcb6BXKHocj4E7DuUQPyH_bmfGbWA';
+const edusiteUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://bppuzibjlxgfwrujzfsz.supabase.co';
+const edusiteKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+if (!edudashKey || !edusiteKey) {
+  console.error('Missing required environment variables: EDUDASH_SUPABASE_ANON_KEY and NEXT_PUBLIC_SUPABASE_ANON_KEY.');
+  process.exit(1);
+}
 
 const edudash = createClient(edudashUrl, edudashKey);
 const edusite = createClient(edusiteUrl, edusiteKey);

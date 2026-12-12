@@ -16,7 +16,7 @@ You need to add these environment variables in the Supabase Dashboard for the Ed
 ```bash
 # EduDashPro Database Connection
 EDUDASH_SUPABASE_URL=https://lvvvjywrmpcqrpvuptdi.supabase.co
-EDUDASH_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2dnZqeXdybXBjcXJwdnVwdGRpIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTcxOTc0Nzk4NiwiZXhwIjoyMDM1MzIzOTg2fQ.MJ-KqDTH3c8jV1FcIyDxCBXKE38V-Nxef2eXlTnPgHc
+EDUDASH_SERVICE_ROLE_KEY=<set-from-secret-store-never-commit>
 ```
 
 ## Testing After Setup

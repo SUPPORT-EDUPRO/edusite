@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { createClient } from '@/lib/supabase-browser';
+import { summarizeDashboardCampaignCounters } from '@/lib/dashboard-campaign-counters';
 
 interface Campaign {
   id: string;
@@ -18,6 +19,9 @@ interface Campaign {
   discount_value: number;
   max_redemptions: number | null;
   current_redemptions: number;
+  confirmed_redemptions: number;
+  reserved_redemptions: number;
+  pop_reservation_enabled: boolean;
   start_date: string;
   end_date: string;
   active: boolean;
@@ -45,7 +49,7 @@ export default function CampaignsPage() {
     discount_type: 'percentage' as 'percentage' | 'fixed_amount',
     discount_value: 20,
     max_redemptions: '',
-    current_redemptions: 0,
+    pop_reservation_enabled: false,
     start_date: '',
     end_date: '',
     active: true,
@@ -107,12 +111,14 @@ export default function CampaignsPage() {
           organization_id: organizationId,
           name: formData.name,
           promo_code: formData.promo_code.toUpperCase(),
+          campaign_type: formData.campaign_type,
+          discount_type: formData.discount_type,
           discount_value: formData.discount_value,
           max_redemptions: formData.max_redemptions ? parseInt(formData.max_redemptions) : null,
           start_date: formData.start_date,
           end_date: formData.end_date,
           active: formData.active,
-          current_redemptions: 0,
+          pop_reservation_enabled: formData.pop_reservation_enabled,
         });
 
       if (error) throw error;
@@ -127,7 +133,7 @@ export default function CampaignsPage() {
         discount_type: 'percentage',
         discount_value: 20,
         max_redemptions: '',
-        current_redemptions: 0,
+        pop_reservation_enabled: false,
         start_date: '',
         end_date: '',
         active: true,
@@ -164,10 +170,10 @@ export default function CampaignsPage() {
           discount_type: formData.discount_type,
           discount_value: formData.discount_value,
           max_redemptions: formData.max_redemptions ? parseInt(formData.max_redemptions) : null,
-          current_redemptions: formData.current_redemptions,
           start_date: formData.start_date,
           end_date: formData.end_date,
           active: formData.active,
+          pop_reservation_enabled: formData.pop_reservation_enabled,
         })
         .eq('id', editingCampaign.id);
 
@@ -187,7 +193,7 @@ export default function CampaignsPage() {
         discount_type: 'percentage',
         discount_value: 20,
         max_redemptions: '',
-        current_redemptions: 0,
+        pop_reservation_enabled: false,
         start_date: '',
         end_date: '',
         active: true,
@@ -244,7 +250,7 @@ export default function CampaignsPage() {
       discount_type: campaign.discount_type,
       discount_value: campaign.discount_value,
       max_redemptions: campaign.max_redemptions?.toString() || '',
-      current_redemptions: campaign.current_redemptions || 0,
+      pop_reservation_enabled: campaign.pop_reservation_enabled === true,
       start_date: campaign.start_date?.split('T')[0] || '',
       end_date: campaign.end_date?.split('T')[0] || '',
       active: campaign.active,
@@ -262,7 +268,7 @@ export default function CampaignsPage() {
       discount_type: 'percentage',
       discount_value: 20,
       max_redemptions: '',
-      current_redemptions: 0,
+      pop_reservation_enabled: false,
       start_date: '',
       end_date: '',
       active: true,
@@ -281,7 +287,13 @@ export default function CampaignsPage() {
 
   const getUsagePercentage = (campaign: Campaign) => {
     if (!campaign.max_redemptions) return 0;
-    return (campaign.current_redemptions / campaign.max_redemptions) * 100;
+    const counters = summarizeDashboardCampaignCounters(campaign);
+    return ((counters.confirmed + counters.reserved) / campaign.max_redemptions) * 100;
+  };
+
+  const getUsedCount = (campaign: Campaign) => {
+    const counters = summarizeDashboardCampaignCounters(campaign);
+    return counters.confirmed + counters.reserved;
   };
 
   const isExpired = (campaign: Campaign) => {
@@ -356,7 +368,7 @@ export default function CampaignsPage() {
             <div>
               <p className="text-xs text-stone-600">Total Redemptions</p>
               <p className="text-xl font-bold text-stone-900">
-                {campaigns.reduce((sum, c) => sum + c.current_redemptions, 0)}
+                {campaigns.reduce((sum, c) => sum + getUsedCount(c), 0)}
               </p>
             </div>
           </div>
@@ -444,7 +456,7 @@ export default function CampaignsPage() {
                       <div className="flex items-center gap-2">
                         <Users size={16} />
                         <span>
-                          {campaign.current_redemptions}
+                          {getUsedCount(campaign)}
                           {campaign.max_redemptions ? ` / ${campaign.max_redemptions}` : ''} uses
                         </span>
                       </div>
@@ -633,21 +645,21 @@ export default function CampaignsPage() {
                   />
                 </div>
 
-                {editingCampaign && (
-                  <div>
-                    <label className="block text-sm font-medium text-stone-700 mb-1">
-                      Current Redemptions
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={formData.current_redemptions || 0}
-                      onChange={(e) => setFormData({ ...formData, current_redemptions: parseInt(e.target.value) || 0 })}
-                      className="w-full rounded-lg border border-stone-300 px-3 py-2 text-stone-900 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
-                      placeholder="0"
-                    />
-                  </div>
-                )}
+              </div>
+
+              <div className="flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  id="pop-reservation-enabled"
+                  checked={formData.pop_reservation_enabled}
+                  onChange={(e) =>
+                    setFormData({ ...formData, pop_reservation_enabled: e.target.checked })
+                  }
+                  className="mt-1 h-4 w-4 rounded border-stone-300 text-amber-600 focus:ring-amber-500"
+                />
+                <label htmlFor="pop-reservation-enabled" className="text-sm text-stone-700">
+                  Reserve a limited campaign use when a pending registration has proof of payment.
+                </label>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">

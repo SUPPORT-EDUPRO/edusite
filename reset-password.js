@@ -1,7 +1,16 @@
 const { createClient } = require('@supabase/supabase-js');
 
-const supabaseUrl = 'https://bppuzibjlxgfwrujzfsz.supabase.co';
-const supabaseServiceKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJwcHV6aWJqbHhnZndydWp6ZnN6Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTczMjk1MDEyMywiZXhwIjoyMDQ4NTI2MTIzfQ.m3jCZdivizija6p-5Pqq7NNaNgPLp4IqC5vYCTlxfQjWX2Q';
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const targetUserId = process.env.RESET_USER_ID;
+const newPassword = process.env.RESET_NEW_PASSWORD;
+
+if (!supabaseUrl || !supabaseServiceKey || !targetUserId || !newPassword) {
+  console.error(
+    'Missing required environment variables: NEXT_PUBLIC_SUPABASE_URL (or SUPABASE_URL), SUPABASE_SERVICE_ROLE_KEY, RESET_USER_ID, RESET_NEW_PASSWORD.',
+  );
+  process.exit(1);
+}
 
 const supabase = createClient(supabaseUrl, supabaseServiceKey, {
   auth: {
@@ -13,8 +22,8 @@ const supabase = createClient(supabaseUrl, supabaseServiceKey, {
 async function resetPassword() {
   try {
     const { data, error } = await supabase.auth.admin.updateUserById(
-      '080f1408-c08a-4bbf-affe-45403a28c775',
-      { password: '#Olivia@17' }
+      targetUserId,
+      { password: newPassword }
     );
 
     if (error) {
@@ -22,9 +31,7 @@ async function resetPassword() {
       process.exit(1);
     }
 
-    console.log('✅ Password reset successfully for davecon12martin@outlook.com');
-    console.log('📧 Email: davecon12martin@outlook.com');
-    console.log('🔑 New password: #Olivia@17');
+    console.log('✅ Password reset successfully for user ' + targetUserId);
     console.log('\nUser can now login at: https://edusitepro.edudashpro.org.za/admin');
   } catch (err) {
     console.error('❌ Unexpected error:', err.message);

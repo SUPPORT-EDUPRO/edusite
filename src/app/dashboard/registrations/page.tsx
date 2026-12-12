@@ -1,5 +1,7 @@
 import RegistrationsList from '@/components/dashboard/RegistrationsList';
+import { CURRENT_ACADEMIC_YEAR } from '@/lib/academic-year';
 import { createClient } from '@/lib/auth';
+import { resolveRegistrationSchoolId } from '@/lib/registration-staff-policy';
 import { getServiceRoleClient } from '@/lib/supabase';
 
 export const metadata = { title: 'Registrations | Dashboard' };
@@ -29,6 +31,7 @@ interface Registration {
   payment_verified: boolean | null;
   payment_date: string | null;
   payment_amount: number | null;
+  academic_year: string | null;
   organizations?: {
     name: string;
   };
@@ -37,46 +40,52 @@ interface Registration {
 export default async function RegistrationsPage({
   searchParams,
 }: {
-  searchParams: { status?: string };
+  searchParams: { status?: string; year?: string };
 }) {
+  const selectedYear =
+    searchParams.year === 'all' ? null : searchParams.year || CURRENT_ACADEMIC_YEAR;
   const authSupabase = createClient();
   const supabase = getServiceRoleClient();
-  
-  // Get current user session
-  const { data: { session } } = await authSupabase.auth.getSession();
-  
-  if (!session) {
+
+  // Revalidate the user before loading their server-side registration scope.
+  const {
+    data: { user },
+  } = await authSupabase.auth.getUser();
+
+  if (!user) {
     return (
-      <div className="text-center p-8">
+      <div className="p-8 text-center">
         <h2 className="text-2xl font-bold text-red-600">Error</h2>
-        <p className="text-gray-600 mt-2">Not authenticated.</p>
+        <p className="mt-2 text-gray-600">Not authenticated.</p>
       </div>
     );
   }
-  
+
   // Get user's organization from profile using service role client
   const { data: profile, error: profileError } = await supabase
     .from('profiles')
-    .select('organization_id, role')
-    .eq('id', session.user.id)
+    .select('preschool_id, organization_id, role')
+    .eq('id', user.id)
     .single();
-  
+
   if (profileError) {
     console.error('[RegistrationsPage] Profile error:', profileError);
   }
-  
-  const tenantId = profile?.organization_id;
-  
-  console.log('[RegistrationsPage] User:', session.user.email);
-  console.log('[RegistrationsPage] Tenant ID:', tenantId);
+
+  const schoolId = resolveRegistrationSchoolId(profile);
+
+  console.log('[RegistrationsPage] User:', user.email);
+  console.log('[RegistrationsPage] School ID:', schoolId);
   console.log('[RegistrationsPage] Role:', profile?.role);
-  
-  if (!tenantId) {
+
+  if (!schoolId) {
     return (
-      <div className="text-center p-8">
+      <div className="p-8 text-center">
         <h2 className="text-2xl font-bold text-red-600">Error</h2>
-        <p className="text-gray-600 mt-2">No organization context found.</p>
-        <p className="text-xs text-gray-500 mt-2">This user is not associated with an organization</p>
+        <p className="mt-2 text-gray-600">No organization context found.</p>
+        <p className="mt-2 text-xs text-gray-500">
+          This user is not associated with an organization
+        </p>
       </div>
     );
   }
@@ -85,7 +94,7 @@ export default async function RegistrationsPage({
   let query = supabase
     .from('registration_requests')
     .select('*')
-    .eq('organization_id', tenantId)
+    .eq('organization_id', schoolId)
     .order('created_at', { ascending: false });
 
   // Filter by status if provided
@@ -93,117 +102,166 @@ export default async function RegistrationsPage({
     query = query.eq('status', searchParams.status);
   }
 
+  // Filter by academic year if provided
+  if (selectedYear) {
+    query = query.eq('academic_year', selectedYear);
+  }
+
   const { data: registrations, error } = await query;
-  
+
   console.log('[RegistrationsPage] Query result:', {
-    tenantId,
+    schoolId,
     count: registrations?.length || 0,
-    error: error?.message
+    error: error?.message,
   });
 
   if (error) {
     console.error('Error fetching registrations:', error);
     return (
-      <div className="text-center p-8">
+      <div className="p-8 text-center">
         <h2 className="text-2xl font-bold text-red-600">Error</h2>
-        <p className="text-gray-600 mt-2">Failed to load registrations.</p>
-        <p className="text-sm text-gray-500 mt-1">{error.message}</p>
+        <p className="mt-2 text-gray-600">Failed to load registrations.</p>
+        <p className="mt-1 text-sm text-gray-500">{error.message}</p>
       </div>
     );
   }
 
-  // Get stats
+  // Get stats and the distinct academic years on file, so a year without any
+  // registrations yet doesn't silently disappear from the filter row.
   const allRegistrations = await supabase
     .from('registration_requests')
-    .select('id, status')
-    .eq('organization_id', tenantId);
+    .select('id, status, academic_year')
+    .eq('organization_id', schoolId);
 
+  const registrationsForSelectedYear = selectedYear
+    ? (allRegistrations.data ?? []).filter((r) => r.academic_year === selectedYear)
+    : (allRegistrations.data ?? []);
   const stats = {
-    total: allRegistrations.data?.length || 0,
-    pending: allRegistrations.data?.filter(r => r.status === 'pending').length || 0,
-    approved: allRegistrations.data?.filter(r => r.status === 'approved').length || 0,
-    rejected: allRegistrations.data?.filter(r => r.status === 'rejected').length || 0,
+    total: registrationsForSelectedYear.length,
+    pending: registrationsForSelectedYear.filter((r) => r.status === 'pending').length,
+    approved: registrationsForSelectedYear.filter((r) => r.status === 'approved').length,
+    rejected: registrationsForSelectedYear.filter((r) => r.status === 'rejected').length,
   };
+
+  const availableYears = Array.from(
+    new Set(
+      (allRegistrations.data ?? [])
+        .map((r) => r.academic_year)
+        .filter((year): year is string => Boolean(year)),
+    ),
+  ).sort((a, b) => b.localeCompare(a));
+  if (!availableYears.includes(CURRENT_ACADEMIC_YEAR)) {
+    availableYears.unshift(CURRENT_ACADEMIC_YEAR);
+  }
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-stone-900">Registration Management</h1>
-        <p className="text-sm text-stone-600 mt-1">
+        <p className="mt-1 text-sm text-stone-600">
           Review and approve registration requests from parents
         </p>
       </div>
 
       {/* Stats */}
-      <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-lg bg-white p-4 shadow-sm border-l-4 border-blue-500">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="rounded-lg border-l-4 border-blue-500 bg-white p-4 shadow-sm">
           <div className="text-2xl font-bold text-stone-900">{stats.total}</div>
-          <div className="text-sm text-stone-600">Total</div>
+          <div className="text-sm text-stone-600">
+            Total {selectedYear ? `(${selectedYear})` : '(All years)'}
+          </div>
         </div>
-        <div className="rounded-lg bg-white p-4 shadow-sm border-l-4 border-yellow-500">
+        <div className="rounded-lg border-l-4 border-yellow-500 bg-white p-4 shadow-sm">
           <div className="text-2xl font-bold text-stone-900">{stats.pending}</div>
           <div className="text-sm text-stone-600">Pending</div>
         </div>
-        <div className="rounded-lg bg-white p-4 shadow-sm border-l-4 border-green-500">
+        <div className="rounded-lg border-l-4 border-green-500 bg-white p-4 shadow-sm">
           <div className="text-2xl font-bold text-stone-900">{stats.approved}</div>
           <div className="text-sm text-stone-600">Approved</div>
         </div>
-        <div className="rounded-lg bg-white p-4 shadow-sm border-l-4 border-red-500">
+        <div className="rounded-lg border-l-4 border-red-500 bg-white p-4 shadow-sm">
           <div className="text-2xl font-bold text-stone-900">{stats.rejected}</div>
           <div className="text-sm text-stone-600">Rejected</div>
         </div>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="flex gap-2 border-b border-stone-200 overflow-x-auto pb-px">
-        <a
-          href="/dashboard/registrations"
-          className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-            !searchParams.status
-              ? 'border-amber-600 text-amber-600'
-              : 'border-transparent text-stone-600 hover:text-stone-900'
-          }`}
-        >
-          All
-        </a>
-        <a
-          href="/dashboard/registrations?status=pending"
-          className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-            searchParams.status === 'pending'
-              ? 'border-amber-600 text-amber-600'
-              : 'border-transparent text-stone-600 hover:text-stone-900'
-          }`}
-        >
-          Pending
-        </a>
-        <a
-          href="/dashboard/registrations?status=approved"
-          className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-            searchParams.status === 'approved'
-              ? 'border-amber-600 text-amber-600'
-              : 'border-transparent text-stone-600 hover:text-stone-900'
-          }`}
-        >
-          Approved
-        </a>
-        <a
-          href="/dashboard/registrations?status=rejected"
-          className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-            searchParams.status === 'rejected'
-              ? 'border-amber-600 text-amber-600'
-              : 'border-transparent text-stone-600 hover:text-stone-900'
-          }`}
-        >
-          Rejected
-        </a>
+      {/* Status Filter Tabs */}
+      <div className="flex gap-2 overflow-x-auto border-b border-stone-200 pb-px">
+        {(
+          [
+            { label: 'All', status: undefined },
+            { label: 'Pending', status: 'pending' },
+            { label: 'Approved', status: 'approved' },
+            { label: 'Rejected', status: 'rejected' },
+          ] as const
+        ).map((tab) => {
+          const params = new URLSearchParams();
+          if (tab.status) params.set('status', tab.status);
+          if (searchParams.year) params.set('year', searchParams.year);
+          const href = `/dashboard/registrations${params.toString() ? `?${params.toString()}` : ''}`;
+          const active = (searchParams.status ?? undefined) === tab.status;
+          return (
+            <a
+              key={tab.label}
+              href={href}
+              className={`border-b-2 px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors sm:px-4 sm:text-sm ${
+                active
+                  ? 'border-amber-600 text-amber-600'
+                  : 'border-transparent text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              {tab.label}
+            </a>
+          );
+        })}
+      </div>
+
+      {/* Academic Year Filter */}
+      <div className="flex flex-wrap gap-2">
+        {(() => {
+          const params = new URLSearchParams();
+          if (searchParams.status) params.set('status', searchParams.status);
+          params.set('year', 'all');
+          const href = `/dashboard/registrations?${params.toString()}`;
+          const active = selectedYear === null;
+          return (
+            <a
+              href={href}
+              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                active
+                  ? 'bg-amber-600 text-white'
+                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+              }`}
+            >
+              All years
+            </a>
+          );
+        })()}
+        {availableYears.map((year) => {
+          const params = new URLSearchParams();
+          params.set('year', year);
+          if (searchParams.status) params.set('status', searchParams.status);
+          const active = selectedYear === year;
+          return (
+            <a
+              key={year}
+              href={`/dashboard/registrations?${params.toString()}`}
+              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                active
+                  ? 'bg-amber-600 text-white'
+                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+              }`}
+            >
+              {year}
+              {year === CURRENT_ACADEMIC_YEAR ? ' (current)' : ''}
+            </a>
+          );
+        })}
       </div>
 
       {/* Registrations List */}
-      <RegistrationsList 
-        registrations={registrations as Registration[] || []} 
-        organizationId={tenantId}
-      />
+      <RegistrationsList registrations={(registrations as Registration[]) || []} />
     </div>
   );
 }

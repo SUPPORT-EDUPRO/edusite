@@ -64,6 +64,11 @@ export function RegistrationCampaignBanner({
           </span>
         ) : null}
       </div>
+      {spotsLeft != null && campaign.finalAmount > 0 ? (
+        <p className="mt-3 text-xs font-semibold text-[#475569]">
+          A spot is only held once proof of payment (POP) is uploaded.
+        </p>
+      ) : null}
     </aside>
   );
 }

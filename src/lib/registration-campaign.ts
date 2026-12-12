@@ -3,6 +3,8 @@ import { YOUNG_EAGLES_REGISTRATION_FEE_RAND } from '@/lib/young-eagles-fees';
 export const REGISTRATION_CAMPAIGN_PERCENTAGE = 50;
 export const MARKETING_CAMPAIGN_PUBLIC_COLUMNS =
   'id, organization_id, name, promo_code, discount_type, discount_value, current_redemptions, max_redemptions, active, start_date, end_date, campaign_type, auto_apply, featured';
+export const MARKETING_CAMPAIGN_COUNTER_COLUMNS =
+  'reserved_redemptions, confirmed_redemptions, pop_reservation_enabled';
 
 export interface MarketingCampaignRow {
   id: string;
@@ -13,6 +15,9 @@ export interface MarketingCampaignRow {
   discount_value?: number | null;
   current_redemptions?: number | null;
   max_redemptions?: number | null;
+  reserved_redemptions?: number | null;
+  confirmed_redemptions?: number | null;
+  pop_reservation_enabled?: boolean | null;
   active?: boolean | null;
   start_date?: string | null;
   end_date?: string | null;
@@ -62,6 +67,13 @@ function parseCampaignBoundary(value: string, boundary: 'start' | 'end'): Date {
 
 export function remainingCampaignRedemptions(campaign: MarketingCampaignRow): number | null {
   if (campaign.max_redemptions == null) return null;
+  // DashPro owns both counters for every synced campaign. Treat the synced
+  // reservation count as authoritative even if configuration arrives later.
+  if (campaign.confirmed_redemptions != null) {
+    const confirmed = Math.max(0, campaign.confirmed_redemptions);
+    const reserved = Math.max(0, campaign.reserved_redemptions ?? 0);
+    return Math.max(0, campaign.max_redemptions - confirmed - reserved);
+  }
   return Math.max(0, campaign.max_redemptions - (campaign.current_redemptions ?? 0));
 }
 
@@ -146,7 +158,10 @@ function campaignRank(campaign: MarketingCampaignRow): number {
   if (campaign.featured) rank += 8;
   if (campaign.auto_apply) rank += 4;
   if (campaign.campaign_type === 'early_bird') rank += 2;
-  if (campaign.discount_type === 'percentage' && Number(campaign.discount_value) === REGISTRATION_CAMPAIGN_PERCENTAGE) {
+  if (
+    campaign.discount_type === 'percentage' &&
+    Number(campaign.discount_value) === REGISTRATION_CAMPAIGN_PERCENTAGE
+  ) {
     rank += 1;
   }
   return rank;
@@ -166,7 +181,10 @@ export function selectSiblingRegistrationCampaign(
     .filter((row) => isCampaignRedeemable(row, organizationId, now))
     .filter((row) => isSiblingRegistrationCampaign(row))
     .map((row) => ({ row, view: toRegistrationCampaignView(row, baseFeeRand) }))
-    .filter((entry): entry is { row: MarketingCampaignRow; view: RegistrationCampaignView } => entry.view != null)
+    .filter(
+      (entry): entry is { row: MarketingCampaignRow; view: RegistrationCampaignView } =>
+        entry.view != null,
+    )
     .sort((left, right) => {
       const waiveDelta =
         Number(right.row.discount_type === 'waive_registration') -

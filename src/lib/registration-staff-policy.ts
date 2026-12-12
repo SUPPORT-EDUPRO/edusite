@@ -1,9 +1,10 @@
 /**
- * Roles allowed to manage registrations. This mirrors the live row level security on
- * registration_requests: principals for their own school, super admins for every school.
+ * Roles allowed to manage registrations on these server routes: principals and school admins for
+ * their own school, super admins for every school. The routes use the service role, so this is
+ * wider than the row level security on registration_requests, which does not name `admin`.
  */
 export const SUPER_ADMIN_ROLES = new Set(['superadmin', 'super_admin']);
-export const SCHOOL_STAFF_ROLES = new Set(['principal', 'principal_admin']);
+export const SCHOOL_STAFF_ROLES = new Set(['principal', 'principal_admin', 'admin']);
 
 export interface StaffProfile {
   id: string;
@@ -14,6 +15,13 @@ export interface StaffProfile {
 
 export function isSuperAdminRole(role: string | null | undefined): boolean {
   return SUPER_ADMIN_ROLES.has((role ?? '').trim().toLowerCase());
+}
+
+/** The registration table is school-scoped; some legacy profiles still use organization_id. */
+export function resolveRegistrationSchoolId(
+  profile: Pick<StaffProfile, 'preschool_id' | 'organization_id'> | null | undefined,
+): string | null {
+  return profile?.preschool_id || profile?.organization_id || null;
 }
 
 /** Pure decision: may this profile act on registrations of the given school? */

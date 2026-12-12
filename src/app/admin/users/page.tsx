@@ -4,7 +4,7 @@ import { AlertTriangle, Search, Shield, Trash2 } from 'lucide-react';
 import { useEffect,useState } from 'react';
 
 import AdminLayout from '@/components/admin/AdminLayout';
-import { getServiceRoleClient } from '@/lib/supabase';
+import { adminApi } from '@/lib/admin-api-client';
 
 interface User {
   id: string;
@@ -40,16 +40,7 @@ export default function UsersManagementPage() {
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      const supabase = getServiceRoleClient();
-      
-      let query = supabase
-        .from('profiles')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      const { data, error } = await query;
-
-      if (error) throw error;
+      const { data } = await adminApi<{ data: User[] }>('/api/admin/profiles');
       setUsers(data || []);
     } catch (error) {
       console.error('Error fetching users:', error);

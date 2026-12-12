@@ -6,7 +6,8 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect,useState } from 'react';
 
 import AdminLayout from '@/components/admin/AdminLayout';
-import { getServiceRoleClient } from '@/lib/supabase';
+import { adminApi, approveRegistration } from '@/lib/admin-api-client';
+import { proofOfPaymentViewHref } from '@/lib/proof-of-payment-view';
 
 interface Registration {
   id: string;
@@ -26,6 +27,7 @@ interface Registration {
   coupon_code: string | null;
   payment_reference: string | null;
   proof_of_payment_url: string | null;
+  payment_verified: boolean | null;
   status: 'pending' | 'approved' | 'rejected' | 'waitlisted';
   created_at: string;
   approved_at: string | null;
@@ -50,15 +52,7 @@ export default function RegistrationDetailPage() {
   const fetchRegistration = async () => {
     setLoading(true);
     try {
-      const supabase = getServiceRoleClient();
-      
-      const { data, error } = await supabase
-        .from('registration_requests')
-        .select('*, organizations(name)')
-        .eq('id', params.id)
-        .single();
-
-      if (error) throw error;
+      const { data } = await adminApi<{ data: Registration }>(`/api/registrations/${params.id}`);
       setRegistration(data);
     } catch (error) {
       console.error('Error fetching registration:', error);
@@ -71,31 +65,26 @@ export default function RegistrationDetailPage() {
 
   const handleApprove = async () => {
     if (!registration) return;
-    
-    if (!confirm(`Approve registration for ${registration.student_first_name} ${registration.student_last_name}?`)) {
+
+    const verifyNote =
+      registration.proof_of_payment_url && !registration.payment_verified
+        ? '\n- Mark the uploaded proof of payment as verified'
+        : '';
+    const learner = `${registration.student_first_name} ${registration.student_last_name}`;
+    if (!confirm(`Approve registration for ${learner}?\n\nThis will:${verifyNote}\n- Approve the registration\n- Create the parent account and learner in EduDashPro\n- Email login details to a new parent`)) {
       return;
     }
 
     setProcessing(true);
     try {
-      const supabase = getServiceRoleClient();
+      await approveRegistration(registration);
 
-      const { error } = await supabase
-        .from('registration_requests')
-        .update({
-          status: 'approved',
-          approved_at: new Date().toISOString(),
-          approved_by: 'admin',
-        })
-        .eq('id', registration.id);
-
-      if (error) throw error;
-
-      alert('Registration approved successfully!');
+      alert('✅ Registration approved successfully!');
       router.push('/admin/registrations');
     } catch (error) {
       console.error('Error approving registration:', error);
-      alert('Failed to approve registration');
+      alert(`Failed to approve registration: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      fetchRegistration();
     } finally {
       setProcessing(false);
     }
@@ -110,14 +99,7 @@ export default function RegistrationDetailPage() {
 
     setProcessing(true);
     try {
-      const supabase = getServiceRoleClient();
-
-      const { error } = await supabase
-        .from('registration_requests')
-        .update({ status: 'rejected' })
-        .eq('id', registration.id);
-
-      if (error) throw error;
+      await adminApi('/api/registrations/reject', 'POST', { registrationId: registration.id });
 
       alert('Registration rejected');
       router.push('/admin/registrations');
@@ -374,7 +356,7 @@ export default function RegistrationDetailPage() {
                 {registration.discount_amount && (
                   <div>
                     <label className="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">Discount</label>
-                    <p className="mt-1 text-base font-medium text-green-600 dark:text-green-400">{registration.discount_amount}% off</p>
+                    <p className="mt-1 text-base font-medium text-green-600 dark:text-green-400">R{registration.discount_amount} off</p>
                   </div>
                 )}
                 {registration.coupon_code && (
@@ -409,7 +391,7 @@ export default function RegistrationDetailPage() {
                 {/* POP Image Preview */}
                 <div className="overflow-hidden rounded-lg border-2 border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
                   <img 
-                    src={registration.proof_of_payment_url} 
+                    src={proofOfPaymentViewHref(registration.id)} 
                     alt="Proof of Payment"
                     className="w-full h-auto object-contain"
                     style={{ maxHeight: '600px' }}
@@ -420,7 +402,7 @@ export default function RegistrationDetailPage() {
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <a
-                      href={registration.proof_of_payment_url}
+                      href={proofOfPaymentViewHref(registration.id)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700"
