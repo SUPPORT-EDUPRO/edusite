@@ -8,7 +8,7 @@ export const metadata = { title: 'Dashboard | Young Eagles' };
 
 export default async function TenantDashboard() {
   const supabase = getServiceRoleClient();
-  const authSupabase = createClient();
+  const _authSupabase = createClient();
   const headersList = headers();
   
   // Get tenant context from middleware

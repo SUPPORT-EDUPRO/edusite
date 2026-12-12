@@ -38,7 +38,7 @@ export default function PaymentFlow({
   // EFT/Bank Transfer fields
   const [reference, setReference] = useState('');
   const [proofFile, setProofFile] = useState<File | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const [_uploading, setUploading] = useState(false);
 
   const supabase = createClientComponentClient();
 
@@ -84,7 +84,7 @@ export default function PaymentFlow({
       const fileName = `${registrationId}-${Date.now()}.${fileExt}`;
       const filePath = `payment-proofs/${fileName}`;
 
-      const { data, error: uploadError } = await supabase.storage
+      const { error: uploadError } = await supabase.storage
         .from('documents')
         .upload(filePath, file);
 

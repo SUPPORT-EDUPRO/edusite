@@ -36,7 +36,7 @@ export default function ContactCTA({
     setError('');
 
     const formData = new FormData(e.currentTarget);
-    const data = {
+    const _data = {
       name: formData.get('name') as string,
       email: formData.get('email') as string,
       message: formData.get('message') as string,
@@ -48,7 +48,7 @@ export default function ContactCTA({
       // For now, just simulate success
       await new Promise(resolve => setTimeout(resolve, 1500));
       setSubmitted(true);
-    } catch (err) {
+    } catch {
       setError('Failed to send message. Please try again.');
     } finally {
       setLoading(false);

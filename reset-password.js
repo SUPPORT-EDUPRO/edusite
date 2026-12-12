@@ -12,7 +12,7 @@ const supabase = createClient(supabaseUrl, supabaseServiceKey, {
 
 async function resetPassword() {
   try {
-    const { data, error } = await supabase.auth.admin.updateUserById(
+    const { error } = await supabase.auth.admin.updateUserById(
       '080f1408-c08a-4bbf-affe-45403a28c775',
       { password: '#Olivia@17' }
     );

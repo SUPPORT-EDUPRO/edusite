@@ -14,7 +14,7 @@ const corsHeaders = {
  * OPTIONS /api/organizations/register
  * Handle CORS preflight request
  */
-export async function OPTIONS(request: NextRequest) {
+export async function OPTIONS(_request: NextRequest) {
   return new NextResponse(null, {
     status: 200,
     headers: corsHeaders,

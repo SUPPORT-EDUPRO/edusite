@@ -13,7 +13,7 @@ export default async function AdminLayout({
   
   // Get tenant ID from middleware header
   const tenantId = headersList.get('x-tenant-id');
-  const tenantSlug = headersList.get('x-organization-slug');
+  const _tenantSlug = headersList.get('x-organization-slug');
 
   // Check if user is authenticated
   const {
