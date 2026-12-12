@@ -14,10 +14,37 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+/**
+ * Only this project's own database trigger may call this function. With the new API keys the
+ * trigger sends a secret key on the `apikey` header, which the platform's JWT check cannot read,
+ * so that check is off (see supabase/config.toml) and the caller is checked here instead.
+ * The legacy service role key on `Authorization: Bearer` is still accepted until it is turned off.
+ */
+function isTrustedCaller(req: Request): boolean {
+  const apikey = req.headers.get('apikey') ?? '';
+  if (apikey) {
+    try {
+      const keys = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}');
+      if (Object.values(keys).some((key) => typeof key === 'string' && key !== '' && key === apikey)) return true;
+    } catch {
+      // No new keys configured; fall through to the legacy check.
+    }
+  }
+  const legacy = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  return legacy !== '' && req.headers.get('authorization') === `Bearer ${legacy}`;
+}
+
 Deno.serve(async (req) => {
   // Handle CORS
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
+  }
+
+  if (!isTrustedCaller(req)) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+      status: 401,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
   }
 
   try {

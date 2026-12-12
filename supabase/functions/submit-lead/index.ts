@@ -24,6 +24,16 @@ interface LeadFormData {
 }
 
 // Verify hCaptcha token
+/** The project's new secret key (named "default"), or null when Supabase has not provided one. */
+function newSecretKey(): string | null {
+  try {
+    const keys = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}');
+    return typeof keys.default === 'string' && keys.default ? keys.default : null;
+  } catch {
+    return null;
+  }
+}
+
 async function verifyHCaptcha(token: string, secretKey: string): Promise<boolean> {
   try {
     const response = await fetch('https://hcaptcha.com/siteverify', {
@@ -186,7 +196,8 @@ serve(async (req) => {
   try {
     // Get secrets from Supabase Edge Function environment
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    // Prefer the new secret key; fall back to the legacy service role key until it is turned off.
+    const supabaseServiceKey = newSecretKey() ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const hcaptchaSecretKey = Deno.env.get('HCAPTCHA_SECRET_KEY')!;
     const resendApiKey = Deno.env.get('RESEND_API_KEY')!;
 

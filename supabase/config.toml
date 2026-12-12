@@ -347,3 +347,11 @@ s3_region = "env(S3_REGION)"
 s3_access_key = "env(S3_ACCESS_KEY)"
 # Configures AWS_SECRET_ACCESS_KEY for S3 bucket
 s3_secret_key = "env(S3_SECRET_KEY)"
+
+# The new secret and publishable keys are not JWTs, so the platform's JWT check would reject them.
+# These functions check their callers themselves.
+[functions.sync-registration-to-edudash]
+verify_jwt = false
+
+[functions.submit-lead]
+verify_jwt = false
