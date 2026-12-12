@@ -38,7 +38,7 @@ export default function RegistrationsPage() {
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('pending');
   const [searchTerm, setSearchTerm] = useState('');
   const [processing, setProcessing] = useState<string | null>(null);
-  const [selectedRegistration, setSelectedRegistration] = useState<Registration | null>(null);
+  const [_selectedRegistration, setSelectedRegistration] = useState<Registration | null>(null);
 
   useEffect(() => {
     fetchRegistrations();

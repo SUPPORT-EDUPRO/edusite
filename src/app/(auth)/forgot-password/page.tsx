@@ -58,7 +58,7 @@ export default function ForgotPasswordPage() {
               </div>
               <h2 className="mb-2 text-xl sm:text-2xl font-bold text-stone-900">Check your email</h2>
               <p className="mb-6 text-sm sm:text-base text-stone-600">
-                We've sent a password reset link to <strong>{email}</strong>
+                We&apos;ve sent a password reset link to <strong>{email}</strong>
               </p>
               <p className="mb-6 text-sm text-stone-500">
                 Click the link in the email to reset your password. The link will expire in 1 hour.
@@ -74,7 +74,7 @@ export default function ForgotPasswordPage() {
             <>
               <h2 className="mb-2 text-xl sm:text-2xl font-bold text-stone-900">Forgot Password?</h2>
               <p className="mb-6 text-sm sm:text-base text-stone-600">
-                Enter your email address and we'll send you a link to reset your password.
+                Enter your email address and we&apos;ll send you a link to reset your password.
               </p>
 
               <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">

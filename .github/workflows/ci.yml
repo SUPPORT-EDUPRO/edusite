@@ -1,5 +1,8 @@
 name: CI
 
+env:
+  TZ: Africa/Johannesburg
+
 on:
   push:
     branches: [main, chore/production-ready]
@@ -80,6 +83,10 @@ jobs:
         run: npm run build
         env:
           NEXT_PUBLIC_SITE_URL: https://edusitepro.edudashpro.org.za
+          # Placeholders so the build can start without real keys. Pages that read data at build time log a fetch error and carry on.
+          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
+          SUPABASE_SERVICE_ROLE_KEY: ci-placeholder
 
       - name: Check build output
         run: |
@@ -105,4 +112,4 @@ jobs:
         run: npm ci
 
       - name: Run tests
-        run: npm run test || echo "No tests configured yet"
+        run: npm run test

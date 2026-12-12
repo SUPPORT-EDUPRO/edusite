@@ -36,7 +36,7 @@ export default function ContactCTA({
     setError('');
 
     const formData = new FormData(e.currentTarget);
-    const data = {
+    const _data = {
       name: formData.get('name') as string,
       email: formData.get('email') as string,
       message: formData.get('message') as string,
@@ -48,7 +48,7 @@ export default function ContactCTA({
       // For now, just simulate success
       await new Promise(resolve => setTimeout(resolve, 1500));
       setSubmitted(true);
-    } catch (err) {
+    } catch {
       setError('Failed to send message. Please try again.');
     } finally {
       setLoading(false);
@@ -167,7 +167,7 @@ export default function ContactCTA({
                 <div className="py-8 text-center">
                   <div className="mb-4 text-5xl">✓</div>
                   <h3 className="mb-2 text-xl font-semibold text-green-600 dark:text-green-400">Message Sent!</h3>
-                  <p className="text-stone-600 dark:text-stone-400">We'll get back to you soon.</p>
+                  <p className="text-stone-600 dark:text-stone-400">We&apos;ll get back to you soon.</p>
                 </div>
               ) : (
                 <>

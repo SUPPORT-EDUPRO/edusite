@@ -49,7 +49,7 @@ export default function OrganizationLandingPage({
   campaigns,
   fees 
 }: Props) {
-  const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(
+  const [selectedCampaign, _setSelectedCampaign] = useState<Campaign | null>(
     campaigns[0] || null
   );
 

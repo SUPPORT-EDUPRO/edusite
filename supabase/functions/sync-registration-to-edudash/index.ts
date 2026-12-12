@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
     );
 
     // Transform and sync to EduDashPro
-    const { data, error } = await edudashClient
+    const { error } = await edudashClient
       .from('registration_requests')
       .upsert({
         id: record.id,
